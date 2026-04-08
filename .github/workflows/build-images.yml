@@ -34,8 +34,10 @@ jobs:
             HEAD=${{ github.sha }}
           fi
 
-          # On first push to a new repo, before may be all zeros
-          if [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+          # Fall back to all images if base commit is unavailable (first push,
+          # shallow clone missing the SHA, force-push, etc.)
+          if [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+              || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
             CHANGED=$(find images -mindepth 1 -maxdepth 1 -type d -exec basename {} \;)
           else
             CHANGED=$(git diff --name-only "$BASE" "$HEAD" -- images/ \
