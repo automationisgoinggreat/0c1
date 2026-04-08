@@ -1,5 +1,6 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
-ARG NANOBOT_AI_VERSION=0.1.5
+ARG BASE_IMAGE_TAG=python3.12-bookworm-slim
+ARG NANOBOT_AI_VERSION
+FROM ghcr.io/astral-sh/uv:${BASE_IMAGE_TAG}
 
 # Install Node.js 20 for the WhatsApp bridge
 RUN apt-get update && \
