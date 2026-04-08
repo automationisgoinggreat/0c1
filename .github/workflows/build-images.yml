@@ -84,3 +84,5 @@ jobs:
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The annotation should link built images to the github repository (already works w/o)
+          # annotations: ${{ steps.meta.outputs.annotations }}
