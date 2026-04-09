@@ -3,5 +3,5 @@
     "NANOBOT_AI_VERSION=0.1.5",
     "BASE_IMAGE_TAG=python3.12-bookworm-slim"
   ],
-  "tag_prefix": "0.1.5-1-"
+  "tag_prefix": "0.1.5-2-"
 }
