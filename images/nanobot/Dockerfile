@@ -5,16 +5,22 @@ ARG NANOBOT_AI_VERSION
 
 # Install Node.js 20 for the WhatsApp bridge
 RUN apt-get update && \
-  apt-get install -y --no-install-recommends curl ca-certificates gnupg git openssh-client && \
+  apt-get install -y --no-install-recommends curl ca-certificates gnupg git openssh-client wget tmux && \
   mkdir -p /etc/apt/keyrings && \
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg && \
   echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" > /etc/apt/sources.list.d/nodesource.list && \
   apt-get update && \
-  apt-get install -y --no-install-recommends nodejs && \
+  out=$(mktemp) && \
+  wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && \
+  cat $out | tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && \
+  chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && \
+  mkdir -p -m 755 /etc/apt/sources.list.d && \
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null && \
+  apt-get install -y --no-install-recommends nodejs gh && \
   apt-get purge -y gnupg && \
   apt-get autoremove -y && \
   rm -rf /var/lib/apt/lists/*
-
+RUN npm i -g @steipete/summarize
 RUN uv tool install nanobot-ai[discord]@${NANOBOT_AI_VERSION} --with pynacl --with davey
 # WORKDIR /app
 #
