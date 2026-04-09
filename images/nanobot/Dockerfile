@@ -15,7 +15,7 @@ RUN apt-get update && \
   apt-get autoremove -y && \
   rm -rf /var/lib/apt/lists/*
 
-RUN uv tool install nanobot-ai@${NANOBOT_AI_VERSION}
+RUN uv tool install nanobot-ai@${NANOBOT_AI_VERSION}[discord]
 # WORKDIR /app
 #
 # # Install Python dependencies first (cached layer)
@@ -43,4 +43,4 @@ RUN mkdir -p /root/.nanobot
 EXPOSE 18790
 
 ENTRYPOINT ["nanobot"]
-CMD ["status"]
+CMD ["gateway"]
