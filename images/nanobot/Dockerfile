@@ -15,7 +15,7 @@ RUN apt-get update && \
   apt-get autoremove -y && \
   rm -rf /var/lib/apt/lists/*
 
-RUN uv tool install nanobot-ai@${NANOBOT_AI_VERSION}[discord]
+RUN uv tool install nanobot-ai[discord]@${NANOBOT_AI_VERSION}
 # WORKDIR /app
 #
 # # Install Python dependencies first (cached layer)
