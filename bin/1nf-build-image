@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: $(basename "$0") <image-folder>" >&2
+  exit 1
+}
+
+[ "${1:-}" ] || usage
+
+IMAGE_DIR="${1%/}"
+CONFIG_FILE="$IMAGE_DIR/build-config.json"
+IMAGE_NAME=$(basename "$IMAGE_DIR")
+
+if [ ! -f "$IMAGE_DIR/Dockerfile" ]; then
+  echo "Error: no Dockerfile found in $IMAGE_DIR" >&2
+  exit 1
+fi
+
+TAG_PREFIX=""
+BUILD_ARGS_JSON="[]"
+
+if [ -f "$CONFIG_FILE" ]; then
+  TAG_PREFIX=$(jq -r '.tag_prefix // ""' "$CONFIG_FILE")
+  BUILD_ARGS_JSON=$(jq -r '.build_args // []' "$CONFIG_FILE")
+fi
+
+TAG="${TAG_PREFIX}latest"
+
+DOCKER_ARGS=()
+while IFS= read -r arg; do
+  [ -z "$arg" ] && continue
+  DOCKER_ARGS+=(--build-arg "$arg")
+done < <(echo "$BUILD_ARGS_JSON" | jq -r '.[]')
+
+echo "Building $IMAGE_NAME with tag $TAG"
+docker build "${DOCKER_ARGS[@]}" -t "$IMAGE_NAME:$TAG" "$IMAGE_DIR"
