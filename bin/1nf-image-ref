@@ -10,6 +10,12 @@ fi
 
 IMAGE_DIR="${1%/}"
 CONFIG_FILE="$IMAGE_DIR/build-config.json"
+NAME=$(basename "$IMAGE_DIR")
+
+if [[ ! "$NAME" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+  echo "Error: $NAME is not a valid image name" >&2
+  exit 1
+fi
 
 for file in "$IMAGE_DIR/Dockerfile" "$CONFIG_FILE"; do
   if [ ! -f "$file" ]; then
@@ -30,4 +36,4 @@ if ! VERSION=$(jq -er '
   exit 1
 fi
 
-echo "$(basename "$IMAGE_DIR"):$VERSION"
+echo "$NAME:$VERSION"

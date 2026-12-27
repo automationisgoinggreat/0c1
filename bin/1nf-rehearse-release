@@ -18,8 +18,14 @@ IMAGES=$(bin/1nf-changed-images "$1" HEAD)
 RELEASE=$(git rev-parse --short=7 HEAD)
 
 # -v on removal takes the image's anonymous volume along.
-REGISTRY_ID=$(docker run -d -p 127.0.0.1::5000 "$REGISTRY_IMAGE")
+REGISTRY_ID=$(docker create -p 127.0.0.1::5000 "$REGISTRY_IMAGE")
 trap 'docker rm -fv "$REGISTRY_ID" >/dev/null' EXIT
+# A rootless daemon can pick a port that another account holds, as it does not
+# see those. Each start picks the next one.
+for attempt in {1..10}; do
+  ! docker start "$REGISTRY_ID" >/dev/null || break
+  [ "$attempt" -lt 10 ] || exit 1
+done
 ADDRESS=$(docker port "$REGISTRY_ID" 5000/tcp)
 REGISTRY="localhost:${ADDRESS##*:}"
 curl -fsS --retry 20 --retry-delay 1 --retry-all-errors "http://$REGISTRY/v2/" >/dev/null
@@ -39,9 +45,11 @@ SUMMARY=""
 FAILED=0
 for name in $IMAGES; do
   version=$(jq -r .version "images/$name/build-config.json")
-  if make release NAME="$name" REGISTRY="$REGISTRY"; then
+  if make release NAME="$name" REGISTRY="$REGISTRY" &&
+    make scan-published NAME="$name" REGISTRY="$REGISTRY" ARCH="$ARCH"; then
     digests=$(for tag in "$version" "$version-$RELEASE" latest; do digest_of "$name" "$tag"; done | sort | uniq -c)
-    if [[ "$digests" =~ ^\ *3\ (sha256:[0-9a-f]{64})$ ]]; then
+    if [[ "$digests" =~ ^\ *3\ (sha256:[0-9a-f]{64})$ ]] &&
+      [ "$(make -s --no-print-directory tagged-digest NAME="$name")" = "digest=${BASH_REMATCH[1]}" ]; then
       result="released, three tags on ${BASH_REMATCH[1]}"
     else
       result="WRONG TAGS: $digests"

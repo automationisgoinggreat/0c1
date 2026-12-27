@@ -9,7 +9,7 @@ setup() {
 
   # A docker that records its arguments in place of the real one.
   mkdir "$BATS_TEST_TMPDIR/path" "$BATS_TEST_TMPDIR/repo"
-  printf '#!/bin/sh\necho "$@" >"%s/docker-args"\n' "$BATS_TEST_TMPDIR" >"$BATS_TEST_TMPDIR/path/docker"
+  printf '#!/bin/sh\necho "{\\"containerimage.descriptor\\":{\\"digest\\":\\"sha256:ccc\\"}}" >"$5"\nshift 5\necho "$@" >"%s/docker-args"\n' "$BATS_TEST_TMPDIR" >"$BATS_TEST_TMPDIR/path/docker"
   chmod +x "$BATS_TEST_TMPDIR/path/docker"
   PATH="$BATS_TEST_TMPDIR/path:$PATH"
 
@@ -35,7 +35,8 @@ setup() {
   run "$PUSH_TAGS" images/one registry.invalid/me
   [ "$status" -eq 0 ]
   r=registry.invalid/me/one
-  [ "$(cat "$BATS_TEST_TMPDIR/docker-args")" = "buildx imagetools create --tag $r:1.2 --tag $r:1.2-$SHA --tag $r:latest $r@sha256:aaa $r@sha256:bbb" ]
+  [ "$(cat "$BATS_TEST_TMPDIR/docker-args")" = "--tag $r:1.2 --tag $r:1.2-$SHA --tag $r:latest $r@sha256:aaa $r@sha256:bbb" ]
+  [ "$(cat ".digests/one/$SHA/tagged")" = sha256:ccc ]
 }
 
 @test "does not take the digests of an earlier commit" {

@@ -23,5 +23,10 @@ while IFS= read -r arg; do
   DOCKER_ARGS+=(--build-arg "$arg")
 done < <(jq -r '.build_args // [] | .[]' "$CONFIG_FILE")
 
+# On GitHub, say which repo the image comes from; its package page links there.
+if [ -n "${GITHUB_REPOSITORY:-}" ]; then
+  DOCKER_ARGS+=(--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY")
+fi
+
 echo "Building $REF for $ARCH"
 docker build --platform "linux/$ARCH" "${DOCKER_ARGS[@]}" -t "$REF" "$IMAGE_DIR"

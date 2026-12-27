@@ -3,3 +3,4 @@
 [tools]
 "aqua:aquasecurity/trivy" = "0.77.0"
 "aqua:rhysd/actionlint" = "1.7.12"
+"aqua:bats-core/bats-core" = "1.14.0"
