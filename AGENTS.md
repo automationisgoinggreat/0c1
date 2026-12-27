@@ -173,10 +173,14 @@ may build on an image from here.
 3. Write its `README.md`: what it is, how to run it, its settings.
 4. Add it to the table in the root `README.md`.
 5. Continue with step 4 of "Changing an image".
-6. Say in the hand-back that the owner must make the package public once, by
-   hand, after its first release: GitHub creates it private. Until then nobody
-   can pull or verify it. GitHub offers this only on the package's settings
-   page, and it cannot be undone.
+6. Say in the hand-back what the owner must do once, by hand, on the package's
+   settings page after its first release:
+   - Make the package public. GitHub creates it private, and until then nobody
+     can pull or verify it. This cannot be undone.
+   - Under "Manage Actions access", lower this repo's role from Admin to
+     Write. With Admin, a workflow on any branch can delete the package. No
+     release has run with Write yet: if one fails to push, set it back to
+     Admin and correct this step.
 
 ## Handing work back
 
@@ -214,7 +218,12 @@ with the consumer:
   tag changes nothing there.
 - **A digest is checked before it is used.** Each release from `main` carries
   a signed attestation of the repo, the workflow and the branch. A branch
-  cannot sign as `main`. The command is in the [README](README.md).
+  cannot sign as `main`. The command is in the [README](README.md); without
+  its `--source-ref` it accepts an image from any branch.
+
+Neither helps against a deleted package. GitHub gives this repo the Admin role
+on each package it publishes, and with it any branch can delete the package.
+"Adding an image" says how to lower the role.
 
 The repo holds no secret, and must not get one: every branch could read it.
 
