@@ -3,12 +3,15 @@ FROM ghcr.io/astral-sh/uv:${BASE_IMAGE_TAG}
 
 ARG NANOBOT_AI_VERSION
 
-# Install Node.js 20 for the WhatsApp bridge
+# Node.js runs the WhatsApp bridge, which nanobot builds with npm at run time,
+# and summarize, whose current releases need Node.js 24. The upgrade picks up
+# Debian fixes that are newer than the base image.
 RUN apt-get update && \
+  apt-get upgrade -y && \
   apt-get install -y --no-install-recommends curl ca-certificates gnupg git openssh-client wget tmux && \
   mkdir -p /etc/apt/keyrings && \
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg && \
-  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" > /etc/apt/sources.list.d/nodesource.list && \
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" > /etc/apt/sources.list.d/nodesource.list && \
   apt-get update && \
   out=$(mktemp) && \
   wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && \
@@ -21,7 +24,12 @@ RUN apt-get update && \
   apt-get autoremove -y && \
   rm -rf /var/lib/apt/lists/*
 RUN npm i -g @steipete/summarize
-RUN uv tool install nanobot-ai[discord]@${NANOBOT_AI_VERSION} --with pynacl --with davey
+# nanobot-ai 0.1.5 asks for dulwich<1.0.0, and every such release has known HIGH
+# vulnerabilities. Drop the override once nanobot-ai allows a fixed one.
+RUN echo 'dulwich>=1.2.9,<2' > /tmp/overrides.txt && \
+  uv tool install nanobot-ai[discord]@${NANOBOT_AI_VERSION} --with pynacl --with davey \
+    --overrides /tmp/overrides.txt && \
+  rm /tmp/overrides.txt
 # WORKDIR /app
 #
 # # Install Python dependencies first (cached layer)

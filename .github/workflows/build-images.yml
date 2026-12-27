@@ -44,25 +44,20 @@ jobs:
               | cut -d/ -f2 | sort -u)
           fi
 
-          # Build JSON array with optional build-args and tag prefix per image.
-          # Each image directory may contain a build-config.json:
-          #   { "build_args": ["KEY=value", ...], "tag_prefix": "myprefix-" }
+          # Build JSON array with the build args per image.
           IMAGES_JSON="[]"
           while IFS= read -r IMAGE; do
             [ -z "$IMAGE" ] && continue
             CONFIG_FILE="images/$IMAGE/build-config.json"
             if [ -f "$CONFIG_FILE" ]; then
               BUILD_ARGS=$(jq -r '(.build_args // []) | join("\n")' "$CONFIG_FILE")
-              TAG_PREFIX=$(jq -r '.tag_prefix // ""' "$CONFIG_FILE")
             else
               BUILD_ARGS=""
-              TAG_PREFIX=""
             fi
             IMAGES_JSON=$(echo "$IMAGES_JSON" | jq \
               --arg name "$IMAGE" \
               --arg args "$BUILD_ARGS" \
-              --arg prefix "$TAG_PREFIX" \
-              '. + [{"name": $name, "build_args": $args, "tag_prefix": $prefix}]')
+              '. + [{"name": $name, "build_args": $args}]')
           done <<< "$CHANGED"
 
           JSON=$(echo "$IMAGES_JSON" | jq -c .)
@@ -98,8 +93,6 @@ jobs:
             type=sha
             type=ref,event=branch
             type=ref,event=pr
-          flavor: |
-            prefix=${{ matrix.image.tag_prefix }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
