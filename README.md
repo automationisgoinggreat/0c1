@@ -1,8 +1,11 @@
 # 0c1
 
-0c1, read "OCI", builds and publishes our container images. Each folder under
-`images/` is one image. They are all built, tested, scanned and published the
-same way.
+0c1, read "OCI", builds and publishes the generic container images we use or
+provide. Each folder under `images/` is one image. They are all built, tested,
+scanned and published the same way.
+
+An application of ours that ships as an image is not here. It stays in its own
+repo, with its own `Dockerfile`.
 
 | Image | Path | What it is |
 | --- | --- | --- |

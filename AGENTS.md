@@ -108,6 +108,11 @@ GitHub.
 
 ## Adding an image
 
+First check that it belongs here. This repo is for generic images we use or
+provide: a runtime, a tool, or someone else's software that we package. An
+application of ours that ships as an image stays in its own repo and brings its
+own `Dockerfile`; it may build on an image from here.
+
 1. Create `images/<name>/Dockerfile`, with any files it copies next to it.
 2. Write its `build-config.json`. Pin the base image. Put versions that
    change there as build args, not in the `Dockerfile`.
