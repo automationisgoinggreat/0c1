@@ -1,0 +1,238 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_integration:
+        description: 'Run the database-backed suites (40-integration, 41-mysql)'
+        type: boolean
+        default: false
+
+  push:
+    branches:
+      - 'main'
+    # EVERY file that ends up inside the image, so a release happens whenever
+    # the artefact changes. This list used to name only Dockerfile and
+    # entrypoint.sh, which meant a fix to e.g. wp-config-template.php was
+    # tested, merged, and then never published — `latest` kept the old file
+    # until something unrelated happened to touch one of the two named paths.
+    # Keep it in step with the ADD lines in the Dockerfile.
+    paths:
+      - 'Dockerfile'
+      - 'entrypoint.sh'
+      - 'wp-config-template.php'
+      - 'execute-statements-mysql.php'
+      - 'rename_site.php'
+      - 'contentreich.ini'
+      - 'mysql-tls-wrapper.sh'
+      - '.github/workflows/release.yml'
+    #tags:
+    #  - '*'
+
+permissions:
+  contents: write # needed to write releases
+  id-token: write # needed for keyless signing
+  packages: write # needed for ghcr access
+
+env:
+  REGISTRY_IMAGE: ghcr.io/deas/wordpress
+
+jobs:
+  # One native runner per arch, no emulation. Each leg builds, TESTS what it
+  # built, then pushes an untagged image and hands its digest to the merge job.
+  # Nothing is tagged here. ubuntu-24.04-arm is free for public repos.
+  #
+  # fail-fast stays false deliberately: if one arch goes red you still want the
+  # other's result. The cost is that a passing leg pushes its (untagged,
+  # unreferenced) digest while its sibling fails — merge is skipped, so no tag
+  # ever points at it.
+  build:
+    runs-on: ${{ matrix.runner }}
+    # GHCR_TOKEN is meant to be an ENVIRONMENT secret of `release`, and that
+    # environment to deploy from `main` only. A dispatch from any other branch
+    # is then refused before a step runs, so a branch cannot edit this file and
+    # read the token. Naming the environment here is only half of it: the
+    # repository-level copy of the secret has to be deleted, or it still serves
+    # every branch.
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v3
+      - name: Prepare platform label
+        run: |
+          platform=${{ matrix.platform }}
+          echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
+      - name: Setup Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v2
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN }}
+      - name: Generate images meta # labels only, tags are applied on merge
+        id: meta
+        uses: docker/metadata-action@v4
+        with:
+          images: ${{ env.REGISTRY_IMAGE }}
+      # Built and LOADED first, not pushed. The suite then runs against this
+      # exact image, and the push below only happens if it is green — so a red
+      # test never puts layers in the registry, tagged or not.
+      #
+      # This is two build-push-action calls on purpose. `load: true` produces a
+      # local docker image but no registry digest; push-by-digest produces a
+      # digest but nothing testable. The second call re-runs against the same
+      # builder with every layer already cached, so it costs an export and a
+      # push, not a rebuild.
+      - name: Build and load for testing
+        uses: docker/build-push-action@v3
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          load: true
+          tags: deas/wordpress:ci
+          cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=${{ env.PLATFORM_PAIR }}
+
+      # bats-support and bats-assert are vendored in test/lib, so only bats
+      # itself is installed. `parallel` is what bats --jobs needs.
+      - name: Install bats
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats parallel
+
+      # Both legs run the full suite on their NATIVE runner, so this is also the
+      # first thing that ever tested the arm64 image. Fast suites first: a
+      # missing extension fails in ~30s rather than after a database and a
+      # WordPress download.
+      - name: Test — image, xdebug, entrypoint
+        run: IMAGE=deas/wordpress:ci SKIP_INTEGRATION=1 bats --jobs 4 --formatter tap test/
+
+      # DATABASE-BACKED SUITES ARE OFF IN CI, 2026-08-19, as a deliberate
+      # workaround for GitHub capacity problems. They are the most outage-prone
+      # thing here: each file pulls a server image and runs three containers
+      # against a docker network, so they are where a flaky runner shows up
+      # first. RUN THEM LOCALLY — `make test` runs everything, `make
+      # test-integration` runs just these two.
+      #
+      # TWO WAYS BACK ON, neither needing a commit: set the repository variable
+      # RUN_INTEGRATION to 1, or dispatch this workflow with run_integration
+      # checked. Deleting the `if:` is the third and is what should happen once
+      # GitHub is healthy again.
+      #
+      # WHAT THIS COSTS, and it is not nothing: `wp db` reaching a real server
+      # is exactly the assertion that was missing when the MySQL TLS defect
+      # shipped. The 10-image canary still runs in the fast step above and
+      # still catches a dropped wrapper, but nothing in CI now proves a
+      # connection actually succeeds. Treat a green CI as weaker than it was.
+      - name: Test — integration (database-backed; off during the GitHub capacity workaround)
+        if: vars.RUN_INTEGRATION == '1' || inputs.run_integration
+        run: IMAGE=deas/wordpress:ci bats --formatter tap test/40-integration.bats test/41-mysql.bats
+
+      # Was a standalone cve-scan.yml that built its own amd64 copy and ran
+      # beside the release rather than before it — so a CRITICAL finding failed
+      # its own workflow while the image shipped anyway. Here it scans the image
+      # that is about to be pushed, on both arches, and exit-code 1 stops the
+      # push. Base-image bumps are usually driven by this.
+      - name: Scan for CVEs
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: deas/wordpress:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Push by digest
+        id: build
+        uses: docker/build-push-action@v3
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          # file: ./Dockerfile.xx
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
+      - name: Export digest
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Single manifest list covering both arches, pushed to the real tags. This is
+  # the ONLY step that writes a tag, and it needs every build leg — which now
+  # means every leg's test run — to have succeeded. So `latest` cannot move
+  # onto an image whose suite was red, and a single-arch image is never tagged.
+  merge:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release # same reason as in build: it logs in with GHCR_TOKEN
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0 # rev-list --count below needs full history
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN }}
+      - name: Prepare
+        id: prep
+        run: |
+          # Keep this PHP prefix in step with the Dockerfile FROM and the
+          # Makefile IMAGE — three places, nothing enforces they agree.
+          build_id=8.5.$(git rev-list --count HEAD)-fpm-alpine
+          echo "VERSION=${build_id}" >> "$GITHUB_OUTPUT"
+        #run: |
+        #  VERSION=sha-${GITHUB_SHA::8}
+        #  if [[ $GITHUB_REF == refs/tags/* ]]; then
+        #    VERSION=${GITHUB_REF/refs\/tags\//}
+        #  fi
+      - name: Generate images meta
+        id: meta
+        uses: docker/metadata-action@v4
+        with:
+          images: ${{ env.REGISTRY_IMAGE }}
+          tags: |
+            type=raw,value=${{ steps.prep.outputs.VERSION }}
+            type=raw,value=latest
+      - name: Create manifest list and push
+        working-directory: /tmp/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf '${{ env.REGISTRY_IMAGE }}@sha256:%s ' *)
+      - name: Inspect image
+        run: |
+          docker buildx imagetools inspect ${{ env.REGISTRY_IMAGE }}:${{ steps.prep.outputs.VERSION }}
+      #- name: Sign OCI artifacts
+      #  env:
+      #    COSIGN_EXPERIMENTAL: 1
+      #  run: |
+      #    cosign sign ghcr.io/deas/kind-wasmtime:${{ steps.prep.outputs.VERSION }}
