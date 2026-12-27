@@ -1,2 +1,4 @@
 # Loaded by .envrc; never tracked.
 .env
+# Digests that `make push-digest` leaves for `make push-tags`.
+.digests/

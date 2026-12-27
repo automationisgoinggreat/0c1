@@ -64,6 +64,7 @@ mise trust && mise install        # once per checkout: Trivy and actionlint
 make build NAME=<name>            # build one image locally
 make test NAME=<name>             # its own tests; says so when it has none
 make scan NAME=<name>             # fails on a fixable CRITICAL or HIGH finding
+make rehearse BASE=<commit>       # release what changed since a commit, locally
 make lint                         # shellcheck, actionlint, every image folder
 make changed BASE=<commit>        # the image folders changed since a commit
 make shell-preflight              # shfmt, shellcheck and the bats tests
@@ -75,6 +76,28 @@ make shell-preflight              # shfmt, shellcheck and the bats tests
   daemon. That is not a tag the workflow publishes.
 - `.envrc` loads a `.env` if one exists. `.env` is ignored by git; keep
   secrets out of every tracked file.
+
+## Releasing
+
+`make release NAME=<name> REGISTRY=<registry>` builds, tests, scans and
+pushes, and stops at the first failure. `make push` has two steps that also
+run alone:
+
+- `push-digest` pushes the image that `make build` left in the daemon, for
+  one architecture and without a tag. It never builds again, so the tested
+  image is the published one. It leaves the digest in `.digests/`.
+- `push-tags` writes `<version>`, `<version>-<short commit>` and `latest` in
+  one call, all naming one digest. It refuses while a declared architecture
+  has no digest for this commit.
+
+Both refuse an image folder with uncommitted changes. They need `skopeo`
+and Docker's `buildx`.
+
+`make rehearse` does all this against a throwaway registry on this machine,
+for the images that differ from `BASE`, and removes the registry afterwards.
+It does not cover arm64, a tag that answers for two architectures, the
+login with `GITHUB_TOKEN`, or the build attestation. Those first run on
+GitHub.
 
 ## Adding an image
 
