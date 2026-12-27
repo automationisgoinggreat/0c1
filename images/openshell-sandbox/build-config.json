@@ -1,5 +1,0 @@
-{
-  "version": "0.1.0",
-  "architectures": ["amd64"],
-  "build_args": ["NANOBOT_AI_VERSION=0.1.5", "BASE_IMAGE_TAG=latest"]
-}
