@@ -1,32 +1,91 @@
-# 0c1 — OCI Image Collection
+# 0c1: container images, built and published from one repo
 
-Monorepo of OCI images built from Dockerfiles via GitHub Actions and published to GitHub Container Registry (GHCR).
+"0c1" reads "OCI". Each folder under `images/` is one container image. A
+GitHub Actions workflow builds the folders a change touches and publishes
+them to GitHub's container registry.
 
-## Repository structure
+## Layout
 
+```text
+images/<name>/Dockerfile          one folder per image; the folder is the build context
+images/<name>/build-config.json   optional: build args and a tag prefix
+.github/workflows/build-images.yml
+bin/                              local helpers
+Makefile, include/default.mk      make targets
 ```
-images/<name>/Dockerfile   — one folder per image, each with its own Dockerfile
-.github/workflows/         — CI/CD pipelines
+
+## How a build runs
+
+- The workflow runs on a push to `main` and on a pull request against
+  `main`, when the change touches `images/**`.
+- Its first job lists the image folders that changed. When it cannot see
+  the commit to compare with (a first push, a force-push), it lists every
+  folder.
+- Each listed image is built in its own job. `build-config.json` supplies
+  `build_args` (a list of `KEY=value`) and `tag_prefix`.
+- A push to `main` publishes `ghcr.io/<owner>/0c1/<name>`, tagged
+  `<tag_prefix>sha-<short commit>` and `<tag_prefix>main`. A pull request
+  builds and publishes nothing.
+- The workflow logs in to the registry with the repository secret
+  `GHCR_TOKEN`.
+- Nothing tests or scans an image, and it is built for one architecture.
+
+## Commands
+
+```sh
+make                              # help: lists the targets
+make shell-preflight              # shfmt, shellcheck, and bats if tests/ exists
+bin/1nf-build-image images/<name> # build one image locally
 ```
 
-## How builds work
+- `bin/1nf-build-image` tags its result `<name>:<tag_prefix>latest` in the
+  local Docker daemon. That is not a tag the workflow publishes.
+- `make list-all-image-tags` does not work: it reads a file and calls a
+  script that are not in this repo.
+- `.envrc` loads a `.env` if one exists. `.env` is ignored by git; keep
+  secrets out of every tracked file.
 
-- The workflow `.github/workflows/build-images.yml` triggers on pushes and PRs to `main` that touch `images/**`.
-- A change-detection job diffs the commit to identify which `images/<name>` folders were modified.
-- Each changed image is built in parallel via a matrix strategy.
-- On push to `main`: images are built and pushed to `ghcr.io/<owner>/0c1/<image-name>`.
-- On PRs: images are built but not pushed (validation only).
-- Tags applied: `sha-<short>`, `main` (branch ref), `pr-<n>` (PR ref).
+## Adding an image
 
-## Adding a new image
+1. Create `images/<name>/Dockerfile`, with any files it copies next to it.
+2. Pin the base image. Put versions that change in `build-config.json` as
+   build args, not in the `Dockerfile`.
+3. Build it locally, then hand the change back as below.
 
-1. Create `images/<name>/Dockerfile`.
-2. Add any supporting files (configs, scripts) in the same folder.
-3. Push or open a PR — the workflow picks it up automatically.
+## Handing work back
 
-## Conventions
+An agent's work ends as a branch cut from `main`, pushed, with a pull
+request against `main`. An agent that cannot push to the remote hands back
+a local commit on that branch and says so. The owner merges. An agent never
+pushes `main` or a tag, never force-pushes a branch it did not create, and
+never merges.
 
-- Image names match their folder name under `images/`.
-- Each image folder is self-contained: the Docker build context is `images/<name>/`.
-- Keep Dockerfiles minimal and pin base image tags for reproducibility.
-- No secrets in Dockerfiles — use build args or runtime env vars where needed.
+A push to `main` publishes images, so merging is also releasing.
+
+## Lanes
+
+A Lane is one agent's own git worktree and branch of this repo; the human
+keeps the main checkout and merges what a Lane hands back. Lanes branch
+from `main`.
+
+- Multi-runtime: nothing here runs as a service, so any number of Lanes can
+  work at once. No port or path on the machine is fixed.
+- One name is shared per account: a local build tags `<name>:<tag_prefix>latest`
+  in the account's Docker daemon, whichever checkout ran it. Two Lanes that
+  build the same image overwrite each other's tag; the last build wins.
+- There is no `lane-setup` or `lane-teardown`, and a Lane gets no files
+  from the main checkout.
+- Never from a Lane, unless a human says so: pushing an image to a
+  registry, and starting or re-running a workflow.
+
+## Agent skills
+
+### Issue tracker
+
+Plans and their Tickets live in `docs/plans/<slug>/` (spec + `issues/NN-*.md`);
+this repo has no Backlog yet. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, written as the ticket's `Status:` line. See
+`docs/agents/triage-labels.md`.
