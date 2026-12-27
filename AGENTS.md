@@ -15,6 +15,9 @@ Judge every change against these two:
      workflow names an image.
    - An image that needs something new from the pipeline gets it as an option
      any folder can declare, not as a special case.
+   - Generic Helm charts may join the images later. That is a
+     [Plan](docs/plans/helm-charts/spec.md), not a feature: build nothing for
+     it ahead of its Ticket, and avoid choices that would rule it out.
 2. **Uniform CI with minimal coupling to a specific forge.** Every image takes
    the same path, and that path runs without a forge.
    - Work is done by a `make` target that also runs locally. A workflow file

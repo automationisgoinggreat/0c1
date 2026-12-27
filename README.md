@@ -8,7 +8,8 @@ It has two goals:
 1. **One home for many custom images, none tied to a specific application.**
    Adding an image takes a folder, not a new repo or pipeline. An application
    of ours that ships as an image is not here: it stays in its own repo, with
-   its own `Dockerfile`.
+   its own `Dockerfile`. Generic Helm charts, which are OCI artifacts too, may
+   [follow later](docs/plans/helm-charts/spec.md).
 2. **Uniform CI with minimal coupling to a forge.** Every image is built,
    tested, scanned and published the same way, by `make` targets that run on
    any machine with Docker. The GitHub workflows only call those targets, so
