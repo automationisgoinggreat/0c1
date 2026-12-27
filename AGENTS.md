@@ -25,11 +25,10 @@ Judge every change against these two:
    - Before using a forge feature or a marketplace action, check whether a
      target can do it.
 
-What is tied to GitHub today: the files in `.github/`, the attestation and the
-`gh` command that verifies it, and `bin/build-image`, which reads
-`GITHUB_REPOSITORY` to label an image with its source. `make matrix` and
-`make tagged-digest` print the `key=value` lines GitHub takes as job outputs.
-Do not add to this list without a reason.
+What is tied to GitHub today: the files in `.github/`, and the attestation
+with the `gh` command that verifies it. `make matrix` and `make tagged-digest`
+print the `key=value` lines GitHub takes as job outputs. Do not add to this
+list without a reason.
 
 ## Layout
 
