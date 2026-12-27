@@ -1,14 +1,15 @@
 .DEFAULT_GOAL := help
 HELP-DESCRIPTION-SPACING := 26
-# Keep this PHP prefix in step with the Dockerfile FROM and with the build_id in
-# .github/workflows/release.yml — three places, nothing enforces they agree.
+# The image `make build NAME=wordpress` makes at the repo's root. Its version is
+# in build-config.json; the PHP part of it must match the Dockerfile's FROM.
 # ?= and NOT :=. A Makefile variable assigned with := beats the environment, so
 # with `:=` here the documented `IMAGE=ghcr.io/deas/wordpress:latest make test`
 # silently tested the LOCAL image instead — the run goes green and the tag you
 # meant to check was never pulled, let alone asserted against.
-IMAGE ?= deas/wordpress:8.5.wip-fpm-alpine
+IMAGE ?= wordpress:$(shell jq -r .version build-config.json)
 
-.PHONY: help build docker-build act-build \
+# Every target here runs in this folder: make -C images/wordpress <target>
+.PHONY: help build act-build \
         test test-fast test-serial \
         test-image test-xdebug test-entrypoint test-integration test-mysql \
         test-list test-env test-clean retest \
@@ -24,11 +25,8 @@ help:  ## Describe available tasks in Makefile
 
 # ------- Build ---------------------- #
 
-build: ## Build image locally, CACHED — the edit/test loop
-	docker build --pull -t $(IMAGE) .
-
-docker-build: ## Build image locally, --no-cache (what release does)
-	docker build --pull --no-cache -t $(IMAGE) .
+build: ## Build image locally, through the repo's generic target
+	$(MAKE) -C ../.. build NAME=wordpress
 
 act-build: ## Build image with act
 	false
@@ -86,10 +84,7 @@ test-xdebug: ## Only 20-xdebug: the enable/disable truth table
 test-entrypoint: ## Only 30-entrypoint: uid remap, ssmtp, the salt contract
 	$(BATS_RUN) $(TEST_DIR)/30-entrypoint.bats
 
-# CI DOES NOT RUN THESE any more (2026-08-19, GitHub capacity workaround — see
-# the gated step in .github/workflows/test.yml). Until that is reverted, running
-# them locally before you push is the only place they run at all.
-test-integration: ## The database-backed suites: MariaDB + MySQL. NOT run by CI
+test-integration: ## The database-backed suites: MariaDB + MySQL
 	$(BATS_RUN) $(TEST_DIR)/40-integration.bats $(TEST_DIR)/41-mysql.bats
 
 test-mysql: ## Only 41-mysql: wp db against MySQL, which is what live runs

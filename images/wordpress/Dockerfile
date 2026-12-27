@@ -33,7 +33,7 @@ RUN apk upgrade --no-cache # 2026-12-25
 # against stay in the image; the -dev headers go in a virtual package that is
 # deleted at the end. They used to be installed as `.persistent-deps` and never
 # removed, so every -dev package shipped to production — weight, and CVE surface
-# that cve-scan.yml then reported against.
+# that the CVE scan then reported against.
 #
 # opcache is NOT in the ext-install list: as of PHP 8.5 the official image
 # compiles it in statically. `docker-php-ext-install opcache` builds no module

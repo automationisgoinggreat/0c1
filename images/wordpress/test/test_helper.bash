@@ -12,7 +12,7 @@ load "lib/bats-assert/load"
 # The image under test. CI exports IMAGE; locally it defaults to what the
 # Makefile builds. Tests assert against an image that ALREADY EXISTS and never
 # build one, so the same command checks a local build and a published tag.
-export IMAGE="${IMAGE:-deas/wordpress:8.5.wip-fpm-alpine}"
+export IMAGE="${IMAGE:-wordpress:$(jq -r .version "${BASH_SOURCE[0]%/*}/../build-config.json")}"
 
 # --------------------------------------------------------------- probing ----
 #

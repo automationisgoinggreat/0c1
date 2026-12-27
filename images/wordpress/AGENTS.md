@@ -1,35 +1,33 @@
-# AGENTS.md
+# The wordpress image
 
 ## What this is
 
-A single container image (`ghcr.io/deas/wordpress`, `php:8.5-fpm-alpine` base) that runs WordPress under PHP-FPM. There is no application code here — WordPress itself is downloaded at container start. The repo is the _execution environment_: PHP extensions, `wp-cli`, ssmtp mail, xdebug, and a boot script that provisions/repairs a WordPress install from environment variables.
+A single container image (`php:8.5-fpm-alpine` base) that runs WordPress under PHP-FPM. There is no application code here — WordPress itself is downloaded at container start. This folder is the _execution environment_: PHP extensions, `wp-cli`, ssmtp mail, xdebug, and a boot script that provisions/repairs a WordPress install from environment variables.
 
-## Handing work back
-
-An agent's work ends as a pushed `feature-*` branch cut from `main`; the
-operator opens the pull request against `main` and merges it. An agent never
-pushes `main` or a tag, never force-pushes a branch it did not create, and
-never merges. A GitHub ruleset keeps everyone but the owner off `main`.
-
-A pushed branch can carry any workflow, so nothing a branch can reach may
-publish the image. `GHCR_TOKEN` exists only in the `release` environment, which
-deploys from `main` alone, never as a repository secret; and the package gives
-this repository's Actions no write access, because every branch's
-`GITHUB_TOKEN` would get it too.
+How work is handed back, and how an image is published, is the same for every
+image here: see the `AGENTS.md` at the repo's root.
 
 ## Commands
 
-```sh
-make                 # help (default goal), lists targets
-make docker-build    # docker build --no-cache -t deas/wordpress:8.5.wip-fpm-alpine .
-```
+From the repo's root:
 
 ```sh
-make test            # bats, parallel (--jobs nproc); needs docker + bats
-make test-fast       # same, minus the suite that needs a database
+make build NAME=wordpress    # builds wordpress:8.5-fpm-alpine
+make test NAME=wordpress     # the whole suite; needs docker, bats, parallel, jq
+make scan NAME=wordpress     # fails on a fixable CRITICAL or HIGH finding
+```
+
+From this folder:
+
+```sh
+make                 # help (default goal), lists targets
+make test            # bats, parallel (--jobs nproc)
+make test-fast       # same, minus the suites that need a database
 bats test/20-xdebug.bats          # one file
 IMAGE=ghcr.io/deas/wordpress:latest make test   # check a published tag
 ```
+
+**Version.** `build-config.json` declares it, and the local tag, the `Makefile` and `test_helper.bash` read it from there. Bumping the PHP base means editing two places: that `version` and the `Dockerfile`'s `FROM`.
 
 **Tests** are bats-core under `test/`, 75 assertions in five files. They assert against an image that **already exists** and never build one, which is why the same command checks a local build and whatever is live. `make act-build` is still a `false` stub.
 
@@ -52,7 +50,7 @@ Six things about this layer are load-bearing and easy to undo by accident:
 
 - **`opcache` is NOT in the ext-install list.** As of PHP 8.5 the official image compiles it in statically, so `docker-php-ext-install opcache` builds no module and fails the layer with `cp: can't stat 'modules/*'`. It is still loaded — the untouched base already reports `Zend OPcache` in `php -m`. Adding it back breaks the build outright.
 - **No `edge/community` repository.** It used to be added "as a quick hack to get usermod/groupmod from shadow", and it was a standing hazard: with edge in the list, any apk resolution may pull an edge package onto a stable base. `shadow` is in `v3.24/community`, which the base already enables.
-- **Build deps are a deleted virtual package.** The `-dev` headers used to be installed as `.persistent-deps` and never removed, so they shipped to production — weight, plus CVE surface that `cve-scan.yml` then reported against.
+- **Build deps are a deleted virtual package.** The `-dev` headers used to be installed as `.persistent-deps` and never removed, so they shipped to production — weight, plus CVE surface that the scan then reported against.
 - **`exif` / `intl` / `imagick` answer WordPress's own Site Health**, which listed all three as missing optional modules. `imagick` is the one taken on a calculated risk: Alpine 3.24 ships ImageMagick 7.1.2-27 marked *(Beta)*, and installing it **changes which image editor WordPress picks** — on contentreich it moved from GD to `EWWWIO_Imagick_Editor`. Back it out by dropping the module plus the `imagemagick`/`imagemagick-dev` packages.
 - **`mariadb-client` is there for wp-cli, and `mysqli` does not substitute for it.** The whole `wp db` family (`export`, `import`, `cli`, `query`, `check`, `optimize`, `repair`) shells **out** to the `mysql`/`mysqldump`/`mysqlcheck` binaries rather than using the PHP connection, so without the package wp-cli shipped with a command group that could not run — `wp cli info` printed `MySQL binary:` followed by nothing. Costs ~39 MB (`mariadb-client` 37 + `mariadb-common` 2; every other dependency is already pulled in by the base or by `shadow`). Eight ~4.7 MB binaries are nearly all of that and only three are used here, but **do not prune files out of an installed apk package** to reclaim the rest: apk restores them on the next upgrade, so the saving reverts silently while the pruning line stays in the `Dockerfile` looking effective. Client major tracks the server (`mariadb:11`), which is what keeps `mysqldump` output loadable; `10-image` asserts both the binaries and that wp-cli *resolves* one, and `40-integration` runs `wp db query/export/check` against the live database.
 
@@ -114,27 +112,11 @@ stays as a `TODO`/`FIXME` comment on that line in `Dockerfile` /
 those where they are.** `grep -rn 'TODO\|FIXME'` plus `TODO.md` is the whole
 picture. Nothing in either is in flight; this section is a pointer, not a status.
 
-## CI (`.github/workflows/`)
+## What the pipeline must keep
 
-- `release.yml` — two jobs: `build` (matrix) → `merge`. Pushes to `ghcr.io/deas/wordpress` with tags `latest` and `8.5.$(git rev-list --count HEAD)-fpm-alpine`, always as a `linux/amd64` + `linux/arm64` manifest list. The version prefix (`8.5.`) is hardcoded in the workflow _and_ in the Makefile's `IMAGE`; bumping the PHP base means editing both plus the `Dockerfile` `FROM`.
-  - Each arch builds on its own **native** runner (`ubuntu-latest`, `ubuntu-24.04-arm` — free because the repo is public), so nothing is QEMU-emulated. Adding an arch means adding a `{platform, runner}` pair to `jobs.build.strategy.matrix.include`.
-  - `build` legs tag nothing. Each pushes an untagged image (`push-by-digest=true`) and uploads its digest as an artifact; `merge` collects them and does one `docker buildx imagetools create` to write the manifest list. The tags are therefore written once, atomically, from exactly the digests that run produced — no appending to an existing list, no ordering constraints. `merge` is skipped if either leg fails, so a single-arch image is never tagged.
-  - **The suite gates the release, and it runs before anything is pushed.** Each leg builds with `load: true`, runs the bats suite against that exact image, and only then pushes by digest.
-    - **IT IS NO LONGER THE FULL SUITE. As of 2026-08-19 the database-backed files (`40-integration`, `41-mysql`) are gated off in CI**, as a deliberate workaround for GitHub capacity problems — they pull a server image and run three containers on a docker network each, so they are where a flaky runner surfaces first. Both workflows carry the same `if: vars.RUN_INTEGRATION == '1' || inputs.run_integration`, so re-enabling needs no commit: set the repository variable, or dispatch with the box ticked. **Deleting the `if:` is what should happen once GitHub is healthy** — this is a workaround with no expiry date attached to it, which is the usual way workarounds become permanent.
-    - What that costs is specific, not vague: `wp db` reaching a real server is precisely the assertion that was missing when the MySQL TLS defect shipped, so CI is now blind to that class again. `10-image`'s `--no-defaults --print-defaults` canary still runs in the fast step and still catches a *dropped* wrapper, but nothing in CI proves a connection succeeds or stays encrypted. **`make test-integration` locally before pushing is now the only place that happens.** That is why there are *two* `build-push-action` calls per leg: `load` yields a testable local image but no registry digest, push-by-digest yields a digest but nothing testable. The second call hits the same builder with every layer cached, so it costs an export and a push, not a rebuild. Since `merge` is the only step that writes a tag and it `needs: build`, `latest` cannot land on an image whose tests were red.
-    - This is also the only thing that ever tests **arm64** — each leg tests on its own native runner. `cve-scan.yml` still scans amd64 only.
-    - `fail-fast: false` means a green leg still pushes its digest when its sibling goes red. Those blobs are untagged and unreferenced; `merge` is skipped, so nothing points at them.
-    - It was not always so. `release.yml` and `test.yml` used to trigger on the same push and run *concurrently*, so a release published regardless of the result — which is how `8.5.16-fpm-alpine` and `latest` shipped from the merge that claimed "NOT released".
-  - **Both jobs name the `release` environment**, because both log in with `GHCR_TOKEN`. The token is a secret of that environment, with `main` as its only deployment branch, so a `workflow_dispatch` from another branch is refused and cannot read it. A repository-level `GHCR_TOKEN` would undo that: it would serve a dispatch from any branch. Check in Settings → Environments and Settings → Secrets, not here.
-  - GHA layer cache is scoped per platform (`scope=linux-amd64` / `scope=linux-arm64`); the legs never share a cache.
-  - `merge` checks out with `fetch-depth: 0` because the version comes from `git rev-list --count HEAD`.
-  - Not runnable under `act`: the native arm runner label, artifact v4 round-trip, and `type=gha` cache all depend on GitHub-side services. Local builds go through `make docker-build`, not `act` (`act-build` is a `false` stub).
-- **CVE scanning happens in two places, and they cover different failures.**
-  - **At release time**, as a step in each `release.yml` build leg: Trivy against the loaded `deas/wordpress:ci`, `exit-code: 1` on CRITICAL/HIGH with `ignore-unfixed: true`, before the push. Both arches, on native runners, and a finding stops the release. It used to be a standalone workflow that built its own amd64 copy and ran *beside* the release, so a CRITICAL finding failed that workflow while the image shipped anyway.
-  - **`cve-scan.yml` is now a weekly `schedule:` (plus `workflow_dispatch`)** that scans the *published* `ghcr.io/deas/wordpress:latest` and builds nothing. It exists for the one case no commit can trigger: a CVE published against the base image after the last release, where nothing in the tree changes so no push-triggered workflow fires. It is meant to go red on its own occasionally — that is the prompt to bump the `Dockerfile` `FROM`. Caveat: `image-ref` resolves `latest` to the runner's arch, so the scheduled scan is still amd64-only; arm64 is covered at release time.
-  - GitHub disables `schedule:` triggers on repositories with 60 days of no activity, so a long-quiet repo silently stops scanning.
-- **The two push filters partition the tree; they do not overlap, and that is the design.** Each workflow owns one question, so read the filter to know which one runs:
-  - `release.yml` — **the artefact.** Every file the Dockerfile `ADD`s (`entrypoint.sh`, `wp-config-template.php`, `execute-statements-mysql.php`, `rename_site.php`, `contentreich.ini`) plus `Dockerfile` and itself. Keep it in step with the `ADD` lines: a file that reaches the image but not this list gets tested, merged, and never published — `latest` then lags the tree indefinitely, until something unrelated touches a path that *is* listed. That is what used to happen to `wp-config-template.php`.
-  - `test.yml` — **the complement.** `Makefile`, `test/**`, itself: things that change the test result but never reach the image. `Dockerfile` and `entrypoint.sh` are absent deliberately — on main, release.yml already runs this same suite against what it built, so naming them here only builds and tests amd64 twice on one commit. On a PR they are covered anyway, because `pull_request` is unfiltered.
-  - `test.yml`'s `pull_request` trigger has **no path filter at all**, and release.yml never runs on a PR. So the suite is the whole PR signal and cannot be skipped by touching the "wrong" files.
-  - `cve-scan.yml` — **no push filter at all any more**; see below.
+The generic pipeline replaces the workflows this image had in its own repo. These are the lessons from them:
+
+- **The whole suite gates a release, and it runs before anything is pushed.** Tests and release once ran beside each other on the same push, so a red run still published an image.
+- **The database-backed suites are part of it.** They were once switched off in CI because they pull a server image and run three containers each, which is where a flaky runner shows first. That leaves CI blind to the MySQL TLS defect above: `10-image`'s `--no-defaults --print-defaults` canary catches a *dropped* wrapper, but only `41-mysql` proves that a connection succeeds and stays encrypted.
+- **Each architecture is built, tested and scanned on a native runner.** A local run covers this machine's architecture only. The two lag differently in Alpine packages, so one can fail the scan while the other passes.
+- **A published image needs a scheduled scan too.** A CVE published against the base after the last release changes nothing in the tree, so no push finds it. The fix is a newer base, or a new date on the `apk upgrade` line in the `Dockerfile`: a cached layer hides an upgrade.

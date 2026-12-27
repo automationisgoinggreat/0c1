@@ -11,6 +11,7 @@ images/<name>/Dockerfile          one folder per image; the folder is the build 
 images/<name>/build-config.json   version, architectures, build args
 images/<name>/Makefile            optional: the image's own `test` target
 images/<name>/.trivyignore.yaml   optional: scan findings accepted for now
+images/<name>/AGENTS.md           optional: what to know before changing that image
 .github/workflows/build-images.yml
 bin/                              the scripts behind the make targets
 tests/                            bats tests of those scripts
