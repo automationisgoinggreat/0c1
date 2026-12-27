@@ -43,3 +43,8 @@ make scan NAME=nanobot
 This needs Docker with buildx, `jq` and `mise`; a release also needs `skopeo`.
 `make` lists every target. [AGENTS.md](AGENTS.md) explains how a build runs,
 how to add an image, and how a change is handed back.
+
+## License
+
+The files in this repo are under the [MIT License](LICENSE). The software
+inside the images keeps its own licenses.
