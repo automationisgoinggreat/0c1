@@ -173,6 +173,10 @@ may build on an image from here.
 3. Write its `README.md`: what it is, how to run it, its settings.
 4. Add it to the table in the root `README.md`.
 5. Continue with step 4 of "Changing an image".
+6. Say in the hand-back that the owner must make the package public once, by
+   hand, after its first release: GitHub creates it private. Until then nobody
+   can pull or verify it. GitHub offers this only on the package's settings
+   page, and it cannot be undone.
 
 ## Handing work back
 
