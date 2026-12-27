@@ -1,11 +1,20 @@
 # 0c1
 
 0c1, read "OCI", builds and publishes the generic container images we use or
-provide. Each folder under `images/` is one image. They are all built, tested,
-scanned and published the same way.
+provide. Each folder under `images/` is one image.
 
-An application of ours that ships as an image is not here. It stays in its own
-repo, with its own `Dockerfile`.
+It has two goals:
+
+1. **One home for many custom images, none tied to a specific application.**
+   Adding an image takes a folder, not a new repo or pipeline. An application
+   of ours that ships as an image is not here: it stays in its own repo, with
+   its own `Dockerfile`.
+2. **Uniform CI with minimal coupling to a forge.** Every image is built,
+   tested, scanned and published the same way, by `make` targets that run on
+   any machine with Docker. The GitHub workflows only call those targets, so
+   another forge would need new workflow files, not a new pipeline.
+
+## Images
 
 | Image | Path | What it is |
 | --- | --- | --- |
