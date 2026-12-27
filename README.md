@@ -18,7 +18,6 @@ It has two goals:
 
 | Image | Path | Built for | What it is |
 | --- | --- | --- | --- |
-| [nanobot](images/nanobot/) | `ghcr.io/automationisgoinggreat/nanobot` | amd64 | the nanobot AI assistant, with Node.js, `gh` and `summarize` |
 | [wordpress](images/wordpress/) | `ghcr.io/automationisgoinggreat/wordpress` | amd64, arm64 | PHP-FPM on Alpine to run WordPress, with `wp-cli` |
 
 Each image's own page says how to run it. An image exists at its path from this
@@ -52,9 +51,9 @@ needs `shellcheck`, a rehearsal `skopeo`, and the WordPress tests GNU
 
 ```sh
 mise trust && mise install               # once per checkout
-make build NAME=nanobot
-make test NAME=nanobot
-mise exec -- make scan NAME=nanobot
+make build NAME=wordpress
+make test NAME=wordpress
+mise exec -- make scan NAME=wordpress
 ```
 
 `mise exec --` puts the pinned tools on the `PATH`. Leave it out if your shell

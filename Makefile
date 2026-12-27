@@ -3,7 +3,7 @@ HELP-DESCRIPTION-SPACING := 24
 
 include include/default.mk
 
-# The image folder a target works on: make build NAME=nanobot
+# The image folder a target works on: make build NAME=wordpress
 NAME ?=
 REGISTRY ?=
 IMAGE_DIR = images/$(NAME)
@@ -27,7 +27,7 @@ SCRIPTS := $(wildcard bin/*)
         shell-preflight shell-fmt shell-lint shell-test require-name
 
 require-name:
-	@test -n "$(NAME)" || { echo "Error: name an image folder, as in NAME=nanobot" >&2; exit 1; }
+	@test -n "$(NAME)" || { echo "Error: name an image folder, as in NAME=wordpress" >&2; exit 1; }
 
 # ------- One image ------------------ #
 
