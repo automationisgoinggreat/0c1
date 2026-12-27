@@ -4,6 +4,32 @@
 GitHub Actions workflow builds the folders a change touches and publishes
 them to GitHub's container registry.
 
+## Goals
+
+Judge every change against these two:
+
+1. **Many custom images, without specific applications.** The repo is for
+   generic images we use or provide. Adding one must stay cheap: a folder, and
+   no change to the pipeline.
+   - What is specific to an image lives in its folder. No script, target or
+     workflow names an image.
+   - An image that needs something new from the pipeline gets it as an option
+     any folder can declare, not as a special case.
+2. **Uniform CI with minimal coupling to a specific forge.** Every image takes
+   the same path, and that path runs without a forge.
+   - Work is done by a `make` target that also runs locally. A workflow file
+     holds only what the forge must do: triggers, the job matrix, runners,
+     login, passing files between jobs, the attestation.
+   - Keep forge names, variables and APIs out of `bin/`, the `Makefile` and
+     the image folders. Pass such a value in from the workflow.
+   - Before using a forge feature or a marketplace action, check whether a
+     target can do it.
+
+What is tied to GitHub today: the files in `.github/`, and the attestation
+with the `gh` command that verifies it. `make matrix` and `make tagged-digest`
+print the `key=value` lines GitHub takes as job outputs. Do not add to this
+list without a reason.
+
 ## Layout
 
 ```text
@@ -108,10 +134,10 @@ GitHub.
 
 ## Adding an image
 
-First check that it belongs here. This repo is for generic images we use or
-provide: a runtime, a tool, or someone else's software that we package. An
-application of ours that ships as an image stays in its own repo and brings its
-own `Dockerfile`; it may build on an image from here.
+First check that it belongs here (goal 1). A generic image is a runtime, a
+tool, or someone else's software that we package. An application of ours that
+ships as an image stays in its own repo and brings its own `Dockerfile`; it
+may build on an image from here.
 
 1. Create `images/<name>/Dockerfile`, with any files it copies next to it.
 2. Write its `build-config.json`. Pin the base image. Put versions that
