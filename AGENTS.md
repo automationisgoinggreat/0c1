@@ -8,10 +8,14 @@ them to GitHub's container registry.
 
 ```text
 images/<name>/Dockerfile          one folder per image; the folder is the build context
-images/<name>/build-config.json   optional: build args and a tag prefix
+images/<name>/build-config.json   version, architectures, build args
+images/<name>/Makefile            optional: the image's own `test` target
+images/<name>/.trivyignore.yaml   optional: scan findings accepted for now
 .github/workflows/build-images.yml
-bin/                              local helpers
+bin/                              the scripts behind the make targets
+tests/                            bats tests of those scripts
 Makefile, include/default.mk      make targets
+mise.toml                         pinned Trivy and actionlint
 ```
 
 ## How a build runs
@@ -21,36 +25,62 @@ Makefile, include/default.mk      make targets
 - Its first job lists the image folders that changed. When it cannot see
   the commit to compare with (a first push, a force-push), it lists every
   folder.
-- Each listed image is built in its own job. `build-config.json` supplies
-  `build_args` (a list of `KEY=value`) and `tag_prefix`.
+- Each listed image is built in its own job, with the `build_args` of its
+  `build-config.json`.
 - A push to `main` publishes `ghcr.io/<owner>/0c1/<name>`, tagged
-  `<tag_prefix>sha-<short commit>` and `<tag_prefix>main`. A pull request
-  builds and publishes nothing.
+  `sha-<short commit>` and `main`. A pull request builds and publishes
+  nothing.
 - The workflow logs in to the registry with the repository secret
   `GHCR_TOKEN`.
-- Nothing tests or scans an image, and it is built for one architecture.
+- The workflow does not call the make targets below yet, so on GitHub
+  nothing tests or scans an image, and it is built for one architecture.
+
+## What an image folder declares
+
+`build-config.json` is required:
+
+```json
+{ "version": "1.2.3", "architectures": ["amd64"], "build_args": ["KEY=value"] }
+```
+
+- `version` is the image's tag. Raise it when the image's content changes in
+  a way a consumer should notice.
+- `architectures` lists `amd64`, `arm64` or both. A build for another one
+  is refused.
+- `build_args` is optional.
+
+A folder with tests has a `Makefile` with a `test` target. The root target
+calls it with `IMAGE=<name>:<version>`, the image that `make build` made.
+
+A finding that has no usable fix goes into the folder's `.trivyignore.yaml`
+by CVE and path, with the reason and an `expired_at` date.
 
 ## Commands
 
 ```sh
 make                              # help: lists the targets
-make shell-preflight              # shfmt, shellcheck, and bats if tests/ exists
-bin/1nf-build-image images/<name> # build one image locally
+mise trust && mise install        # once per checkout: Trivy and actionlint
+make build NAME=<name>            # build one image locally
+make test NAME=<name>             # its own tests; says so when it has none
+make scan NAME=<name>             # fails on a fixable CRITICAL or HIGH finding
+make lint                         # shellcheck, actionlint, every image folder
+make changed BASE=<commit>        # the image folders changed since a commit
+make shell-preflight              # shfmt, shellcheck and the bats tests
 ```
 
-- `bin/1nf-build-image` tags its result `<name>:<tag_prefix>latest` in the
-  local Docker daemon. That is not a tag the workflow publishes.
-- `make list-all-image-tags` does not work: it reads a file and calls a
-  script that are not in this repo.
+- The targets call `trivy` and `actionlint` from `PATH`. In a shell that
+  mise does not activate, use `mise exec -- make scan NAME=<name>`.
+- `make build` tags its result `<name>:<version>` in the local Docker
+  daemon. That is not a tag the workflow publishes.
 - `.envrc` loads a `.env` if one exists. `.env` is ignored by git; keep
   secrets out of every tracked file.
 
 ## Adding an image
 
 1. Create `images/<name>/Dockerfile`, with any files it copies next to it.
-2. Pin the base image. Put versions that change in `build-config.json` as
-   build args, not in the `Dockerfile`.
-3. Build it locally, then hand the change back as below.
+2. Write its `build-config.json`. Pin the base image. Put versions that
+   change there as build args, not in the `Dockerfile`.
+3. Build, test, scan and lint it locally, then hand the change back as below.
 
 ## Handing work back
 
@@ -70,7 +100,7 @@ from `main`.
 
 - Multi-runtime: nothing here runs as a service, so any number of Lanes can
   work at once. No port or path on the machine is fixed.
-- One name is shared per account: a local build tags `<name>:<tag_prefix>latest`
+- One name is shared per account: a local build tags `<name>:<version>`
   in the account's Docker daemon, whichever checkout ran it. Two Lanes that
   build the same image overwrite each other's tag; the last build wins.
 - There is no `lane-setup` or `lane-teardown`, and a Lane gets no files

@@ -1,6 +1,0 @@
-{
-  "build_args": [
-    "ALPINE_VERSION=3.21"
-  ],
-  "tag_prefix": "example-"
-}
