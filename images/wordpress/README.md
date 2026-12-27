@@ -30,7 +30,7 @@
   <p align="center">
     A PHP Container Image targeting my Wordress Execution environment needs.
     <br />
-    <a href="https://github.com/deas/wordpress-php-alpine"><strong>Explore the docs »</strong></a>
+    <a href="AGENTS.md"><strong>Explore the docs »</strong></a>
     <br />
     <br />
     <!--a href="https://github.com/deas/wordpress-php-alpine">View Demo</a>
@@ -124,8 +124,6 @@ TODO
 ## TODO
 
 See [TODO.md](TODO.md) — outstanding work lives there, in one place.
-
-See the [open issues](https://github.com/deas/wordpress-php-alpine/issues) for a full list of proposed features (and known issues).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

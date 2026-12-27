@@ -42,7 +42,7 @@ setup() { load test_helper; }
     assert_equal "$(ep_probe 'id -u www-data')" 82
 }
 
-# contentreich-wordpress ships a wp-config.php with NO salt defines at all, so
+# One deployed site ships a wp-config.php with NO salt defines at all, so
 # WordPress falls back to the salts in wp_options — stable, and the tracked file
 # never churns. That only works while this entrypoint leaves such a file alone,
 # which makes it a cross-repo contract rather than an implementation detail.

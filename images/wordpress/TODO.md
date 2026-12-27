@@ -49,7 +49,7 @@ Blockers, each needing an answer before starting:
       setups would need it applied twice, and the rootless `WWW_UID=0` case has
       no equivalent there at all — see the `usermod -o` notes in AGENTS.md for
       why that one is not negotiable.
-- [ ] It is a change to the **consuming compose files** (contentreich-wordpress),
+- [ ] It is a change to the **consuming compose files**,
       not only to this repo, so it cannot land here alone.
 - [ ] **The MySQL TLS wrapper has to follow.** `wordpress:cli` ships
       `mariadb-client` too, so it inherits the same defect this image just

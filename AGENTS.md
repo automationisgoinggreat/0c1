@@ -7,6 +7,7 @@ them to GitHub's container registry.
 ## Layout
 
 ```text
+README.md                         what is published, and how to verify a digest
 images/<name>/Dockerfile          one folder per image; the folder is the build context
 images/<name>/build-config.json   version, architectures, build args
 images/<name>/Makefile            optional: the image's own `test` target
@@ -107,10 +108,16 @@ GitHub.
 
 ## Adding an image
 
+First check that it belongs here. This repo is for generic images we use or
+provide: a runtime, a tool, or someone else's software that we package. An
+application of ours that ships as an image stays in its own repo and brings its
+own `Dockerfile`; it may build on an image from here.
+
 1. Create `images/<name>/Dockerfile`, with any files it copies next to it.
 2. Write its `build-config.json`. Pin the base image. Put versions that
    change there as build args, not in the `Dockerfile`.
-3. Build, test, scan and lint it locally, then hand the change back as below.
+3. Add it to the table in the `README.md`.
+4. Build, test, scan and lint it locally, then hand the change back as below.
 
 ## Handing work back
 
@@ -121,6 +128,36 @@ pushes `main` or a tag, never force-pushes a branch it did not create, and
 never merges.
 
 A push to `main` publishes images, so merging is also releasing.
+
+### Guarded paths
+
+A change to one of these changes how every image is built or how agents
+work. Keep it in a pull request of its own where possible, and name it in the
+description, so that the owner reads it line by line:
+
+- `.github/`
+- `Makefile`, `include/`, `bin/` and `mise.toml`
+- every agent doc: `AGENTS.md` and `CLAUDE.md` in any folder, and
+  `docs/agents/`
+
+## Who can publish, and what a consumer must check
+
+Any branch can publish. Whoever can push a branch can change its workflow,
+let it ask for `packages: write`, and push any image or move any tag, `latest`
+included. Nothing on GitHub prevents that here.
+
+This is accepted. The registry takes the workflow's own token or a classic
+personal token. A personal token would be a long-lived secret in the repo, and
+the workflow's own token cannot be limited to `main`. So the protection sits
+with the consumer:
+
+- **A tag proves nothing.** Production names an image by digest, so a moved
+  tag changes nothing there.
+- **A digest is checked before it is used.** Each release from `main` carries
+  a signed attestation of the repo, the workflow and the branch. A branch
+  cannot sign as `main`. The command is in the [README](README.md).
+
+The repo holds no secret, and must not get one: every branch could read it.
 
 ## Lanes
 

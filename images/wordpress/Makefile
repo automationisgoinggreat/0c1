@@ -3,7 +3,7 @@ HELP-DESCRIPTION-SPACING := 26
 # The image `make build NAME=wordpress` makes at the repo's root. Its version is
 # in build-config.json; the PHP part of it must match the Dockerfile's FROM.
 # ?= and NOT :=. A Makefile variable assigned with := beats the environment, so
-# with `:=` here the documented `IMAGE=ghcr.io/deas/wordpress:latest make test`
+# with `:=` here the documented `IMAGE=ghcr.io/automationisgoinggreat/wordpress:latest make test`
 # silently tested the LOCAL image instead — the run goes green and the tag you
 # meant to check was never pulled, let alone asserted against.
 IMAGE ?= wordpress:$(shell jq -r .version build-config.json)
@@ -41,7 +41,7 @@ act-build: ## Build image with act
 # so the same targets check a local build and a published tag:
 #
 #   make test                                      the IMAGE above
-#   IMAGE=ghcr.io/deas/wordpress:latest make test   whatever is live
+#   IMAGE=ghcr.io/automationisgoinggreat/wordpress:latest make test   whatever is live
 #
 # Three knobs, all usable on any test target:
 #

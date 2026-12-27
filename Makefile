@@ -32,10 +32,10 @@ require-name:
 # ------- One image ------------------ #
 
 build: require-name ## Build an image: NAME=<folder> [ARCH=amd64|arm64]
-	bin/1nf-build-image $(IMAGE_DIR)
+	bin/build-image $(IMAGE_DIR)
 
 test: require-name ## Run an image's own tests, if its folder has any: NAME=<folder>
-	@ref=$$(bin/1nf-image-ref $(IMAGE_DIR)) || exit 1; \
+	@ref=$$(bin/image-ref $(IMAGE_DIR)) || exit 1; \
 	if [ -f $(IMAGE_MAKEFILE) ]; then \
 	  $(MAKE) --always-make -C $(IMAGE_DIR) test IMAGE="$$ref"; \
 	else \
@@ -43,7 +43,7 @@ test: require-name ## Run an image's own tests, if its folder has any: NAME=<fol
 	fi
 
 scan: require-name ## Fail on a fixable CRITICAL or HIGH finding: NAME=<folder>
-	@ref=$$(bin/1nf-image-ref $(IMAGE_DIR)) || exit 1; \
+	@ref=$$(bin/image-ref $(IMAGE_DIR)) || exit 1; \
 	set -x; $(TRIVY) --image-src docker "$$ref"
 
 scan-published: require-name ## Scan what `latest` is in a registry: NAME= REGISTRY= ARCH=
@@ -59,13 +59,13 @@ push: ## Push the built image by digest, then write its tags: NAME=<folder> REGI
 	$(MAKE) push-tags
 
 push-digest: require-name ## Push one architecture without a tag: NAME= REGISTRY=
-	bin/1nf-push-digest $(IMAGE_DIR) "$(REGISTRY)"
+	bin/push-digest $(IMAGE_DIR) "$(REGISTRY)"
 
 push-tags: require-name ## Tag the pushed digests of all architectures: NAME= REGISTRY= [ARCHS=]
-	bin/1nf-push-tags $(IMAGE_DIR) "$(REGISTRY)"
+	bin/push-tags $(IMAGE_DIR) "$(REGISTRY)"
 
 tagged-digest: require-name ## Print the digest push-tags tagged, for GITHUB_OUTPUT: NAME=
-	@release=$$(bin/1nf-release-id $(IMAGE_DIR)) || exit 1; \
+	@release=$$(bin/release-id $(IMAGE_DIR)) || exit 1; \
 	echo "digest=$$(cat .digests/$(NAME)/$$release/tagged)"
 
 release: ## Build, test, scan and push, stopping at the first failure: NAME= REGISTRY=
@@ -75,21 +75,21 @@ release: ## Build, test, scan and push, stopping at the first failure: NAME= REG
 	$(MAKE) push
 
 rehearse: ## Release the changed images to a throwaway local registry: BASE=<commit>
-	bin/1nf-rehearse-release "$(BASE)"
+	bin/rehearse-release "$(BASE)"
 
 # ------- The repo ------------------- #
 
 lint: shell-lint ## Lint the scripts, the workflows and the image folders: [NAME=<folder>]
 	actionlint
 	@for dir in $(if $(NAME),$(IMAGE_DIR),$(wildcard images/*)); do \
-	  bin/1nf-image-ref "$$dir" || exit 1; \
+	  bin/image-ref "$$dir" || exit 1; \
 	done
 
 changed: ## List the image folders that differ: BASE=<commit> HEAD=<commit>
-	@bin/1nf-changed-images "$(BASE)" "$(or $(HEAD),HEAD)"
+	@bin/changed-images "$(BASE)" "$(or $(HEAD),HEAD)"
 
 matrix: ## Print the changed images and their architectures for a workflow: BASE=<commit>
-	@bin/1nf-matrix "$(BASE)"
+	@bin/matrix "$(BASE)"
 
 shell-preflight: shell-fmt shell-lint shell-test ## Shell preflight before commit
 

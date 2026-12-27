@@ -4,7 +4,7 @@ setup() {
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid
   export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
-  MATRIX="$BATS_TEST_DIRNAME/../bin/1nf-matrix"
+  MATRIX="$BATS_TEST_DIRNAME/../bin/matrix"
   cd "$BATS_TEST_TMPDIR"
   git init -q -b main .
   image one '["amd64"]'
