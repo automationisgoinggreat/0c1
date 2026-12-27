@@ -21,8 +21,7 @@ It has two goals:
 | --- | --- | --- | --- |
 | [wordpress](images/wordpress/) | `ghcr.io/automationisgoinggreat/wordpress` | amd64, arm64 | PHP-FPM on Alpine to run WordPress, with `wp-cli` |
 
-Each image's own page says how to run it. An image exists at its path from this
-repo's first release on.
+Each image's own page says how to run it.
 
 ## Using an image
 
