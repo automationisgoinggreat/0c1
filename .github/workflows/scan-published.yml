@@ -1,0 +1,53 @@
+# Scan what is published, for the CVE that appears after the last release and
+# that no commit would bring up. Red here means: release the image again on a
+# newer base. GitHub stops schedules in a repo without activity for 60 days.
+name: Scan published images
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  images:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      legs: ${{ steps.matrix.outputs.legs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Without a base commit it lists every image.
+      - id: matrix
+        run: make -s matrix | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+
+  scan:
+    needs: images
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.images.outputs.legs) }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      NAME: ${{ matrix.name }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: make scan-published

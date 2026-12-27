@@ -1,6 +1,7 @@
 #!/bin/bash
 # Write an image's tags in one step, over the digests 1nf-push-digest left:
 # <version>, <version>-<short commit> and latest, all naming one digest.
+# That digest is left in .digests/<name>/<short commit>/tagged.
 # Refuses unless every declared architecture was pushed. ARCHS="amd64" narrows
 # that, for a rehearsal on a machine that has only one.
 set -euo pipefail
@@ -29,6 +30,9 @@ for arch in $ARCHS; do
   SOURCES+=("$REPO@$(<"$file")")
 done
 
-docker buildx imagetools create \
+METADATA=$(mktemp)
+trap 'rm -f "$METADATA"' EXIT
+docker buildx imagetools create --metadata-file "$METADATA" \
   --tag "$REPO:$VERSION" --tag "$REPO:$VERSION-$RELEASE" --tag "$REPO:latest" \
   "${SOURCES[@]}"
+jq -er '."containerimage.descriptor".digest' "$METADATA" >".digests/$NAME/$RELEASE/tagged"

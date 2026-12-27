@@ -16,10 +16,14 @@ IMAGE_MAKEFILE = $(IMAGE_DIR)/Makefile
 # Findings an image accepts, each with a reason and an expiry date.
 IGNOREFILE = $(wildcard $(IMAGE_DIR)/.trivyignore.yaml)
 
+TRIVY = trivy image --scanners vuln --pkg-types os,library \
+  --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
+  $(if $(IGNOREFILE),--ignorefile $(IGNOREFILE))
+
 SCRIPTS := $(wildcard bin/*)
 
-.PHONY: help build test scan lint changed \
-        push push-digest push-tags release rehearse \
+.PHONY: help build test scan scan-published lint changed matrix \
+        push push-digest push-tags tagged-digest release rehearse \
         shell-preflight shell-fmt shell-lint shell-test require-name
 
 require-name:
@@ -40,10 +44,10 @@ test: require-name ## Run an image's own tests, if its folder has any: NAME=<fol
 
 scan: require-name ## Fail on a fixable CRITICAL or HIGH finding: NAME=<folder>
 	@ref=$$(bin/1nf-image-ref $(IMAGE_DIR)) || exit 1; \
-	set -x; \
-	trivy image --image-src docker --scanners vuln --pkg-types os,library \
-	  --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
-	  $(if $(IGNOREFILE),--ignorefile $(IGNOREFILE)) "$$ref"
+	set -x; $(TRIVY) --image-src docker "$$ref"
+
+scan-published: require-name ## Scan what `latest` is in a registry: NAME= REGISTRY= ARCH=
+	$(TRIVY) --image-src remote --platform linux/$(ARCH) "$(REGISTRY)/$(NAME):latest"
 
 # ------- Publishing ----------------- #
 #
@@ -59,6 +63,10 @@ push-digest: require-name ## Push one architecture without a tag: NAME= REGISTRY
 
 push-tags: require-name ## Tag the pushed digests of all architectures: NAME= REGISTRY= [ARCHS=]
 	bin/1nf-push-tags $(IMAGE_DIR) "$(REGISTRY)"
+
+tagged-digest: require-name ## Print the digest push-tags tagged, for GITHUB_OUTPUT: NAME=
+	@release=$$(bin/1nf-release-id $(IMAGE_DIR)) || exit 1; \
+	echo "digest=$$(cat .digests/$(NAME)/$$release/tagged)"
 
 release: ## Build, test, scan and push, stopping at the first failure: NAME= REGISTRY=
 	$(MAKE) build
@@ -79,6 +87,9 @@ lint: shell-lint ## Lint the scripts, the workflows and the image folders: [NAME
 
 changed: ## List the image folders that differ: BASE=<commit> HEAD=<commit>
 	@bin/1nf-changed-images "$(BASE)" "$(or $(HEAD),HEAD)"
+
+matrix: ## Print the changed images and their architectures for a workflow: BASE=<commit>
+	@bin/1nf-matrix "$(BASE)"
 
 shell-preflight: shell-fmt shell-lint shell-test ## Shell preflight before commit
 

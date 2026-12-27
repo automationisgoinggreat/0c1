@@ -12,29 +12,35 @@ images/<name>/build-config.json   version, architectures, build args
 images/<name>/Makefile            optional: the image's own `test` target
 images/<name>/.trivyignore.yaml   optional: scan findings accepted for now
 images/<name>/AGENTS.md           optional: what to know before changing that image
-.github/workflows/build-images.yml
+.github/workflows/                build and release; weekly scan of what is published
 bin/                              the scripts behind the make targets
 tests/                            bats tests of those scripts
 Makefile, include/default.mk      make targets
-mise.toml                         pinned Trivy and actionlint
+mise.toml                         pinned Trivy, actionlint and bats
 ```
 
 ## How a build runs
 
-- The workflow runs on a push to `main` and on a pull request against
-  `main`, when the change touches `images/**`.
-- Its first job lists the image folders that changed. When it cannot see
-  the commit to compare with (a first push, a force-push), it lists every
-  folder.
-- Each listed image is built in its own job, with the `build_args` of its
-  `build-config.json`.
-- A push to `main` publishes `ghcr.io/<owner>/0c1/<name>`, tagged
-  `sha-<short commit>` and `main`. A pull request builds and publishes
-  nothing.
-- The workflow logs in to the registry with the repository secret
-  `GHCR_TOKEN`.
-- The workflow does not call the make targets below yet, so on GitHub
-  nothing tests or scans an image, and it is built for one architecture.
+`.github/workflows/images.yml` runs on every pull request against `main` and
+every push to `main`. Its steps call the make targets below, so what it does
+can be run locally.
+
+- `lint` checks the scripts, the workflows and the image folders.
+- `changes` lists the image folders that changed. When it cannot see the
+  commit to compare with (a first push, a force-push), it lists every folder.
+- `build` builds, tests and scans each of them, once per declared
+  architecture, on a native runner. On a push to `main` it then pushes the
+  image by digest.
+- `tags` runs on a push to `main` only, and only if every `build` leg passed:
+  one failing image holds back the tags of all images in that push. It writes
+  `ghcr.io/<owner>/<name>` with the tags `<version>`,
+  `<version>-<short commit>` and `latest`, and attaches a build attestation.
+
+The only credential is the job's own `GITHUB_TOKEN`. Every action is named by
+a full commit id.
+
+`.github/workflows/scan-published.yml` scans `latest` of every image once a
+week, for a CVE that appears after a release.
 
 ## What an image folder declares
 
@@ -60,7 +66,7 @@ by CVE and path, with the reason and an `expired_at` date.
 
 ```sh
 make                              # help: lists the targets
-mise trust && mise install        # once per checkout: Trivy and actionlint
+mise trust && mise install        # once per checkout: Trivy, actionlint, bats
 make build NAME=<name>            # build one image locally
 make test NAME=<name>             # its own tests; says so when it has none
 make scan NAME=<name>             # fails on a fixable CRITICAL or HIGH finding
