@@ -20,7 +20,7 @@ ENV LANG=C.UTF-8
 # stops on a package Alpine has already fixed, change the date: 2026-12-25.
 RUN apk upgrade --no-cache # 2026-12-25
 
-# TODO: GD with freetype only for outdated "Really Simple CAPTCHA" in doodle-junkie contact form
+# GD has FreeType so that plugins can draw text into images (imagettftext).
 #
 # NO edge/community repository any more. It used to be here as "a quick hack to
 # get usermod/groupmod from shadow", and it was a standing hazard: with edge in
