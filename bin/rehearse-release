@@ -1,0 +1,67 @@
+#!/bin/bash
+# Release the images that changed since a commit to a throwaway registry on
+# this machine, for this machine's architecture, and check the tags. The
+# registry is on a port the daemon picks and is removed at the end.
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "Usage: $(basename "$0") <base-commit>    (empty: every image)" >&2
+  exit 1
+fi
+
+cd "$(dirname "$0")/.."
+REGISTRY_IMAGE=registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+
+ARCHS=$(docker version --format '{{.Server.Arch}}')
+export ARCHS ARCH="$ARCHS"
+IMAGES=$(bin/changed-images "$1" HEAD)
+RELEASE=$(git rev-parse --short=7 HEAD)
+
+# -v on removal takes the image's anonymous volume along.
+REGISTRY_ID=$(docker create -p 127.0.0.1::5000 "$REGISTRY_IMAGE")
+trap 'docker rm -fv "$REGISTRY_ID" >/dev/null' EXIT
+# A rootless daemon can pick a port that another account holds, as it does not
+# see those. Each start picks the next one.
+for attempt in {1..10}; do
+  ! docker start "$REGISTRY_ID" >/dev/null || break
+  [ "$attempt" -lt 10 ] || exit 1
+done
+ADDRESS=$(docker port "$REGISTRY_ID" 5000/tcp)
+REGISTRY="localhost:${ADDRESS##*:}"
+curl -fsS --retry 20 --retry-delay 1 --retry-all-errors "http://$REGISTRY/v2/" >/dev/null
+echo "Rehearsing on $REGISTRY: ${IMAGES//$'\n'/ }"
+
+digest_of() {
+  curl -fsS -o /dev/null -D - "http://$REGISTRY/v2/$1/manifests/$2" \
+    -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json' |
+    tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" { print $2 }'
+}
+
+tags_of() {
+  curl -sS "http://$REGISTRY/v2/$1/tags/list" | jq -r '.tags // [] | sort | join(" ")'
+}
+
+SUMMARY=""
+FAILED=0
+for name in $IMAGES; do
+  version=$(jq -r .version "images/$name/build-config.json")
+  if make release NAME="$name" REGISTRY="$REGISTRY" &&
+    make scan-published NAME="$name" REGISTRY="$REGISTRY" ARCH="$ARCH"; then
+    digests=$(for tag in "$version" "$version-$RELEASE" latest; do digest_of "$name" "$tag"; done | sort | uniq -c)
+    if [[ "$digests" =~ ^\ *3\ (sha256:[0-9a-f]{64})$ ]] &&
+      [ "$(make -s --no-print-directory tagged-digest NAME="$name")" = "digest=${BASH_REMATCH[1]}" ]; then
+      result="released, three tags on ${BASH_REMATCH[1]}"
+    else
+      result="WRONG TAGS: $digests"
+      FAILED=1
+    fi
+  else
+    result="FAILED"
+    FAILED=1
+  fi
+  SUMMARY+="$name: $result; tags in the registry: $(tags_of "$name")"$'\n'
+done
+
+echo "Repositories in the registry: $(curl -fsS "http://$REGISTRY/v2/_catalog" | jq -c .repositories)"
+printf '%s' "$SUMMARY"
+exit "$FAILED"

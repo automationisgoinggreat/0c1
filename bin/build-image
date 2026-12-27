@@ -1,0 +1,32 @@
+#!/bin/bash
+# Build one image folder into the local Docker daemon as <name>:<version>.
+# ARCH picks the architecture; the default is the daemon's own.
+# SOURCE_URL, if set, is the repo the image is labelled as coming from.
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "Usage: [ARCH=amd64|arm64] $(basename "$0") <image-folder>" >&2
+  exit 1
+fi
+
+IMAGE_DIR="${1%/}"
+CONFIG_FILE="$IMAGE_DIR/build-config.json"
+REF=$("$(dirname "$0")/image-ref" "$IMAGE_DIR")
+ARCH="${ARCH:-$(docker version --format '{{.Server.Arch}}')}"
+
+if ! jq -e --arg arch "$ARCH" '.architectures | index($arch) != null' "$CONFIG_FILE" >/dev/null; then
+  echo "Error: $CONFIG_FILE does not list the architecture $ARCH" >&2
+  exit 1
+fi
+
+DOCKER_ARGS=()
+while IFS= read -r arg; do
+  DOCKER_ARGS+=(--build-arg "$arg")
+done < <(jq -r '.build_args // [] | .[]' "$CONFIG_FILE")
+
+if [ -n "${SOURCE_URL:-}" ]; then
+  DOCKER_ARGS+=(--label "org.opencontainers.image.source=$SOURCE_URL")
+fi
+
+echo "Building $REF for $ARCH"
+docker build --platform "linux/$ARCH" "${DOCKER_ARGS[@]}" -t "$REF" "$IMAGE_DIR"

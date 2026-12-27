@@ -1,4 +1,0 @@
-{
-  "build_args": ["NANOBOT_AI_VERSION=0.1.5", "BASE_IMAGE_TAG=latest"],
-  "tag_prefix": "0.1.0-"
-}

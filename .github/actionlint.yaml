@@ -1,0 +1,6 @@
+# GitHub-hosted runners that the pinned actionlint does not know yet. Remove a
+# label here once it does.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm

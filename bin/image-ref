@@ -1,0 +1,39 @@
+#!/bin/bash
+# Check an image folder and print the local reference of its image,
+# <name>:<version>. Every target that needs the reference asks here.
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "Usage: $(basename "$0") <image-folder>" >&2
+  exit 1
+fi
+
+IMAGE_DIR="${1%/}"
+CONFIG_FILE="$IMAGE_DIR/build-config.json"
+NAME=$(basename "$IMAGE_DIR")
+
+if [[ ! "$NAME" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+  echo "Error: $NAME is not a valid image name" >&2
+  exit 1
+fi
+
+for file in "$IMAGE_DIR/Dockerfile" "$CONFIG_FILE"; do
+  if [ ! -f "$file" ]; then
+    echo "Error: $file does not exist" >&2
+    exit 1
+  fi
+done
+
+if ! VERSION=$(jq -er '
+  if (.version | type == "string" and test("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$") | not)
+    then error("version must be a string that is a valid tag")
+  elif (.architectures | type == "array" and length > 0 and all(. == "amd64" or . == "arm64") | not)
+    then error("architectures must list amd64, arm64 or both")
+  elif (.build_args // [] | type == "array" and all(type == "string" and test("^[A-Za-z_][A-Za-z0-9_]*=")) | not)
+    then error("build_args must be a list of KEY=value")
+  else .version end' "$CONFIG_FILE"); then
+  echo "Error: $CONFIG_FILE is not valid" >&2
+  exit 1
+fi
+
+echo "$NAME:$VERSION"

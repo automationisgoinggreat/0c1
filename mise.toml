@@ -1,0 +1,6 @@
+# The tools the make targets call from PATH, on a workstation and on a runner:
+# `mise install`, then `mise exec -- make scan NAME=<image>` or an activated shell.
+[tools]
+"aqua:aquasecurity/trivy" = "0.77.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:bats-core/bats-core" = "1.14.0"

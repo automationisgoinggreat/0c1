@@ -1,0 +1,30 @@
+#!/bin/bash
+# Print the image folders that differ between two commits, one name per line.
+# Prints every folder when the first commit is unknown: empty, all zeros (a
+# first push) or not in this clone (a force-push, a shallow clone). A folder
+# that the second commit no longer has is not printed; there is nothing to build.
+set -euo pipefail
+
+if [ $# -ne 2 ]; then
+  echo "Usage: $(basename "$0") <base-commit> <head-commit>" >&2
+  exit 1
+fi
+
+BASE="$1"
+if ! HEAD_COMMIT=$(git rev-parse --verify --quiet --end-of-options "$2^{commit}"); then
+  echo "Error: no commit $2 in this repository" >&2
+  exit 1
+fi
+BASE_COMMIT=$(git rev-parse --verify --quiet --end-of-options "$BASE^{commit}") || BASE_COMMIT=""
+
+# <name> TAB <tree id>. The tree id covers every file, name and mode below it.
+folders() {
+  git ls-tree -d --full-tree --format='%(path)%x09%(objectname)' "$1" images/ | sed 's|^images/||'
+}
+
+HEAD_FOLDERS=$(folders "$HEAD_COMMIT")
+BASE_FOLDERS=""
+[ -z "$BASE_COMMIT" ] || BASE_FOLDERS=$(folders "$BASE_COMMIT")
+
+# Keep the lines of HEAD_FOLDERS that BASE_FOLDERS does not have, whole and literal.
+{ grep -vxF -f <(printf '%s\n' "${BASE_FOLDERS:-/}") <<<"$HEAD_FOLDERS" || true; } | cut -f1 | sed "/^$/d" | LC_ALL=C sort

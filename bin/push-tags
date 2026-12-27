@@ -1,0 +1,38 @@
+#!/bin/bash
+# Write an image's tags in one step, over the digests push-digest left:
+# <version>, <version>-<short commit> and latest, all naming one digest.
+# That digest is left in .digests/<name>/<short commit>/tagged.
+# Refuses unless every declared architecture was pushed. ARCHS="amd64" narrows
+# that, for a rehearsal on a machine that has only one.
+set -euo pipefail
+
+if [ $# -ne 2 ] || [ -z "$2" ]; then
+  echo "Usage: [ARCHS=\"amd64 arm64\"] $(basename "$0") <image-folder> <registry>" >&2
+  exit 1
+fi
+
+IMAGE_DIR="${1%/}"
+BIN=$(dirname "$0")
+REF=$("$BIN/image-ref" "$IMAGE_DIR")
+NAME="${REF%%:*}"
+VERSION="${REF#*:}"
+REPO="$2/$NAME"
+RELEASE=$("$BIN/release-id" "$IMAGE_DIR")
+ARCHS="${ARCHS:-$(jq -r '.architectures | join(" ")' "$IMAGE_DIR/build-config.json")}"
+
+SOURCES=()
+for arch in $ARCHS; do
+  file=".digests/$NAME/$RELEASE/$arch"
+  if [ ! -s "$file" ]; then
+    echo "Error: $NAME was not pushed for $arch at $RELEASE; no tag written" >&2
+    exit 1
+  fi
+  SOURCES+=("$REPO@$(<"$file")")
+done
+
+METADATA=$(mktemp)
+trap 'rm -f "$METADATA"' EXIT
+docker buildx imagetools create --metadata-file "$METADATA" \
+  --tag "$REPO:$VERSION" --tag "$REPO:$VERSION-$RELEASE" --tag "$REPO:latest" \
+  "${SOURCES[@]}"
+jq -er '."containerimage.descriptor".digest' "$METADATA" >".digests/$NAME/$RELEASE/tagged"
