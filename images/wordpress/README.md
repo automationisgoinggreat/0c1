@@ -1,193 +1,105 @@
-<!-- Improved compatibility of back to top link: See: https://github.com/othneildrew/Best-README-Template/pull/73 -->
-<a name="readme-top"></a>
+# wordpress
 
-<!-- PROJECT SHIELDS -->
-<!--
-*** I'm using markdown "reference style" links for readability.
-*** Reference links are enclosed in brackets [ ] instead of parentheses ( ).
-*** See the bottom of this document for the declaration of the reference variables
-*** for contributors-url, forks-url, etc. This is an optional, concise syntax you may use.
-*** https://www.markdownguide.org/basic-syntax/#reference-style-links
-[![Contributors][contributors-shield]][contributors-url]
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-[![MIT License][license-shield]][license-url]
-[![LinkedIn][linkedin-shield]][linkedin-url]
--->
+PHP-FPM on Alpine, set up to run WordPress: the PHP extensions WordPress asks
+for, `wp-cli`, a MariaDB client, mail through ssmtp, and Xdebug, which is off
+by default. Built for amd64 and arm64.
 
+WordPress itself is not in the image. On the first start with an empty volume,
+the container downloads the current release.
 
+The image speaks FastCGI on port 9000, not HTTP. It needs a web server that
+shares its volume, and a MySQL or MariaDB database.
 
-<!-- PROJECT LOGO -->
-<br />
-<div align="center">
-  <!--a href="https://github.com/deas/wordpress-php-alpine">
-    <img src="images/logo.png" alt="Logo" width="80" height="80">
-  </a-->
+## Try it
 
-<h3 align="center">WordPress PHP Alpine Image</h3>
+Save this as `compose.yaml`, set `IMAGE`, run `docker compose up -d`, and open
+<http://localhost:8080>. `IMAGE` is the image by digest, see
+[the repo's README](../../README.md#using-an-image).
 
-  <p align="center">
-    A PHP Container Image targeting my Wordress Execution environment needs.
-    <br />
-    <a href="AGENTS.md"><strong>Explore the docs »</strong></a>
-    <br />
-    <br />
-    <!--a href="https://github.com/deas/wordpress-php-alpine">View Demo</a>
-    ·
-    <a href="https://github.com/deas/wordpress-php-alpine/issues">Report Bug</a>
-    ·
-    <a href="https://github.com/deas/wordpress-php-alpine/issues">Request Feature</a-->
-  </p>
-</div>
+```yaml
+services:
+  wordpress:
+    image: ${IMAGE}
+    environment:
+      WP_DB_HOST: db
+      WP_DB_NAME: wordpress
+      WP_DB_USER: wordpress
+      WP_DB_PASS: change-me
+      WP_ABSPATH: /usr/share/wordpress/
+    volumes:
+      - site:/usr/share/wordpress
+    depends_on:
+      db:
+        condition: service_healthy
 
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: change-me
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30
 
+  web:
+    image: nginx:1-alpine
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - site:/usr/share/wordpress:ro
+    configs:
+      - source: nginx
+        target: /etc/nginx/conf.d/default.conf
+    depends_on:
+      - wordpress
 
-<!-- TABLE OF CONTENTS -->
-<details>
-  <summary>Table of Contents</summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About The Project</a>
-      <!--ul>
-        <li><a href="#built-with">Built With</a></li>
-      </ul-->
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#todo">TODO</a></li>
-    <!--li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License</a></li>
-    <li><a href="#contact">Contact</a></li>
-    <li><a href="#acknowledgments">Acknowledgments</a></li-->
-  </ol>
-</details>
+configs:
+  nginx:
+    content: |
+      server {
+        listen 80;
+        root /usr/share/wordpress;
+        index index.php;
+        location / { try_files $$uri $$uri/ /index.php?$$args; }
+        location ~ \.php$$ {
+          include fastcgi_params;
+          fastcgi_param SCRIPT_FILENAME $$document_root$$fastcgi_script_name;
+          fastcgi_pass wordpress:9000;
+        }
+      }
 
+volumes:
+  site:
+  db:
+```
 
+`wp-cli` runs in the same container:
+`docker compose exec wordpress wp --allow-root core version`.
 
-<!-- ABOUT THE PROJECT -->
-## About The Project
-This projects aims to cover my WordPress execution environment needs. It uses a container image and helps with:
+## Settings
 
-- Sending mail
-- Debugging
-- Security
-- Migration
-- Common Tasks covered by `wp`
+All are environment variables. Changing one needs a new container, not a
+restart.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+| Variable | Meaning |
+| --- | --- |
+| `WP_DB_PASS` | database password; the container stops without it |
+| `WP_DB_HOST`, `WP_DB_NAME`, `WP_DB_USER` | the database |
+| `WP_ABSPATH` | where WordPress is: `/usr/share/wordpress/` |
+| `WORDPRESS_AUTH_KEY` and the other seven keys and salts | set to fix one; otherwise generated once and kept |
+| `WP_DEBUG`, `WP_DEBUG_LOG`, `WP_DEBUG_DISPLAY`, `SCRIPT_DEBUG` | set to `1` to switch on; leave unset for off |
+| `PHP_XDEBUG_ENABLED` | `1` loads Xdebug |
+| `SMTP_DOMAIN` | sender domain; mail goes to a host named `smtp` |
+| `WWW_UID`, `WWW_GID` | give `www-data` these ids, to match a bind mount |
 
+**The container log shows every variable, passwords included.** Restrict who
+can read it.
 
-<!--
-### Built With
-
-* [![Next][Next.js]][Next-url]
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
--->
-<!-- GETTING STARTED -->
-## Getting Started
-TODO
-
-### Prerequisites
-TODO
-<!--
-This is an example of how to list things you need to use the software and how to install them.
-* npm
-  ```sh
-  npm install npm@latest -g
-  ```
-
-### Installation
-
-1. ...
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
--->
-
-
-<!-- USAGE EXAMPLES-->
-## Usage
-TODO
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-## TODO
-
-See [TODO.md](TODO.md) — outstanding work lives there, in one place.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-
-<!-- CONTRIBUTING
-## Contributing
-
-Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
-
-If you have a suggestion that would make this better, please fork the repo and create a pull request. You can also simply open an issue with the tag "enhancement".
-Don't forget to give the project a star! Thanks again!
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
--->
-
-
-<!-- LICENSE -->
-## License
-
-Distributed under the MIT License. See [LICENSE](../../LICENSE).
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-
-<!-- CONTACT
-## Contact
-
-Your Name - [@deas](https://twitter.com/deas) - email@email_client.com
-
-Project Link: [https://github.com/deas/wordpress-php-alpine](https://github.com/deas/wordpress-php-alpine)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-<!-- ACKNOWLEDGMENTS
-## Acknowledgments
-
-* []()
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
--->
-
-
-<!-- MARKDOWN LINKS & IMAGES -->
-<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
-[contributors-shield]: https://img.shields.io/github/contributors/deas/wordpress-php-alpine.svg?style=for-the-badge
-[contributors-url]: https://github.com/deas/wordpress-php-alpine/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/deas/wordpress-php-alpine.svg?style=for-the-badge
-[forks-url]: https://github.com/deas/wordpress-php-alpine/network/members
-[stars-shield]: https://img.shields.io/github/stars/deas/wordpress-php-alpine.svg?style=for-the-badge
-[stars-url]: https://github.com/deas/wordpress-php-alpine/stargazers
-[issues-shield]: https://img.shields.io/github/issues/deas/wordpress-php-alpine.svg?style=for-the-badge
-[issues-url]: https://github.com/deas/wordpress-php-alpine/issues
-[license-shield]: https://img.shields.io/github/license/deas/wordpress-php-alpine.svg?style=for-the-badge
-[license-url]: https://github.com/deas/wordpress-php-alpine/blob/master/LICENSE.txt
-[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
-[linkedin-url]: https://linkedin.com/in/linkedin_username
-[product-screenshot]: images/screenshot.png
-[Next.js]: https://img.shields.io/badge/next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white
-[Next-url]: https://nextjs.org/
+[AGENTS.md](AGENTS.md) explains why the image is built this way, and lists what
+is known to be broken, the SQL import among it. [TODO.md](TODO.md) holds the
+planned work.

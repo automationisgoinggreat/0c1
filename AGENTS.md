@@ -38,6 +38,7 @@ images/<name>/Dockerfile          one folder per image; the folder is the build 
 images/<name>/build-config.json   version, architectures, build args
 images/<name>/Makefile            optional: the image's own `test` target
 images/<name>/.trivyignore.yaml   optional: scan findings accepted for now
+images/<name>/README.md           how to run the image
 images/<name>/AGENTS.md           optional: what to know before changing that image
 .github/workflows/                build and release; weekly scan of what is published
 bin/                              the scripts behind the make targets
@@ -103,8 +104,11 @@ make changed BASE=<commit>        # the image folders changed since a commit
 make shell-preflight              # shfmt, shellcheck and the bats tests
 ```
 
-- The targets call `trivy` and `actionlint` from `PATH`. In a shell that
-  mise does not activate, use `mise exec -- make scan NAME=<name>`.
+- The targets call `trivy`, `actionlint` and `bats` from `PATH`. In a shell
+  that mise does not activate, put `mise exec --` in front of `make`.
+- Not from mise, and needed on the machine: Docker with buildx, `jq`,
+  `shellcheck` (lint), `shfmt` (`shell-preflight`), `skopeo` (rehearsal) and
+  GNU `parallel` (the wordpress tests).
 - `make build` tags its result `<name>:<version>` in the local Docker
   daemon. That is not a tag the workflow publishes.
 - `.envrc` loads a `.env` if one exists. `.env` is ignored by git; keep
@@ -132,6 +136,24 @@ It does not cover arm64, a tag that answers for two architectures, the
 login with `GITHUB_TOKEN`, or the build attestation. Those first run on
 GitHub.
 
+## Changing an image
+
+1. Read `images/<name>/AGENTS.md`, if there is one.
+2. Make the change in the image's folder.
+3. Raise `version` in `build-config.json` when a consumer should notice the
+   change: other software versions, settings or behaviour. A change to tests
+   or docs needs no new version. Every change in the folder is released on
+   merge either way.
+4. Run `make build`, `make test` and `make scan` with `NAME=<name>`, then
+   `make lint`.
+5. If the scan fails, fix it, in this order: a newer base image or package, a
+   newer version of the software, a forced newer dependency with a check that
+   the software still works. Only a finding that none of these can fix goes
+   into `.trivyignore.yaml`, and the hand-back says so.
+6. Update the image's `README.md` if what a user sees has changed.
+7. Commit, run `make rehearse BASE=main`, and hand the change back as below.
+   The rehearsal releases what is committed, not what is in the working tree.
+
 ## Adding an image
 
 First check that it belongs here (goal 1). A generic image is a runtime, a
@@ -140,10 +162,14 @@ ships as an image stays in its own repo and brings its own `Dockerfile`; it
 may build on an image from here.
 
 1. Create `images/<name>/Dockerfile`, with any files it copies next to it.
-2. Write its `build-config.json`. Pin the base image. Put versions that
-   change there as build args, not in the `Dockerfile`.
-3. Add it to the table in the `README.md`.
-4. Build, test, scan and lint it locally, then hand the change back as below.
+   Name the base image by a tag that states its version, such as
+   `8.5-fpm-alpine`: never `latest`, and not a digest, which would keep
+   security fixes out until someone changes it.
+2. Write its `build-config.json`. Put versions that change there as build
+   args, not in the `Dockerfile`.
+3. Write its `README.md`: what it is, how to run it, its settings.
+4. Add it to the table in the root `README.md`.
+5. Continue with step 4 of "Changing an image".
 
 ## Handing work back
 
@@ -199,7 +225,8 @@ from `main`.
 - There is no `lane-setup` or `lane-teardown`, and a Lane gets no files
   from the main checkout.
 - Never from a Lane, unless a human says so: pushing an image to a
-  registry, and starting or re-running a workflow.
+  registry, and starting or re-running a workflow. `make rehearse` is allowed:
+  its registry is a throwaway one on this machine.
 
 ## Agent skills
 
