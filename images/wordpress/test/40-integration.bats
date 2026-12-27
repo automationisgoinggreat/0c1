@@ -50,7 +50,7 @@ it_probe() {
 }
 
 it_cleanup() {
-    docker rm -f "$IT_DB" >/dev/null 2>&1 || true
+    docker rm -fv "$IT_DB" >/dev/null 2>&1 || true
     docker volume rm -f "$IT_VOL" >/dev/null 2>&1 || true
     docker network rm "$IT_NET" >/dev/null 2>&1 || true
 }

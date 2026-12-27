@@ -119,7 +119,7 @@ test-env: ## Check the tools and image the suite needs before blaming the tests
 # Matches on the shared wp-image-test prefix rather than three literal names.
 test-clean: ## Remove containers/volumes/networks left by an interrupted run
 	@ids=$$(docker ps -aq --filter name=wp-image-test); \
-	  [ -n "$$ids" ] && docker rm -f $$ids || echo 'no containers'
+	  [ -n "$$ids" ] && docker rm -fv $$ids || echo 'no containers'
 	@vols=$$(docker volume ls -q --filter name=wp-image-test); \
 	  [ -n "$$vols" ] && docker volume rm -f $$vols || echo 'no volumes'
 	@nets=$$(docker network ls -q --filter name=wp-image-test); \

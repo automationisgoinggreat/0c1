@@ -37,7 +37,7 @@ my_run() {
 }
 
 my_cleanup() {
-    docker rm -f "$MY_DB" >/dev/null 2>&1 || true
+    docker rm -fv "$MY_DB" >/dev/null 2>&1 || true
     docker volume rm -f "$MY_VOL" >/dev/null 2>&1 || true
     docker network rm "$MY_NET" >/dev/null 2>&1 || true
 }
