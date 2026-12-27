@@ -152,7 +152,7 @@ echo "Setting values wp-config.php"
 # THIS LOOP MUST BE IDEMPOTENT. It runs on every container start, and a salt is
 # not a setting — it is the key every auth cookie and nonce is signed with.
 # Rewriting a live one invalidates all of them and logs every user out, which is
-# exactly what happened on the deployed sites and why contentreich-wordpress
+# exactly what happened on the deployed sites and why one of them
 # ended up deleting the defines from its own wp-config.php to defend itself.
 #
 # So, per key:
