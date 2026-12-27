@@ -42,6 +42,9 @@ gh attestation verify "oci://$image@$digest" \
 
 If that passes, use `$image@$digest`. If it fails, do not use the image.
 
+Do not leave out `--source-ref`. It is the only part that tells `main` from
+another branch: without it, an image published from any branch passes too.
+
 ## Working on an image
 
 You need Docker with buildx, `jq` and [mise](https://mise.jdx.dev), which
