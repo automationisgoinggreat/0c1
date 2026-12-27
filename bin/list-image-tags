@@ -1,5 +1,0 @@
-#!/bin/bash
-
-IFS='=:' read -r server repo tag <<<"$1"
-echo "${server}=${repo}:${tag}"
-skopeo list-tags "docker://${repo}" | jq -r '.Tags[]' | sed -e 's/^/ /'

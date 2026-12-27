@@ -74,10 +74,3 @@ Blockers, each needing an answer before starting:
       or remove the target. Note what makes it hard, per AGENTS.md: the native
       arm runner label, the artifact v4 round-trip, and `type=gha` cache all
       depend on GitHub-side services. *(was `README.md`, under the Wolfi item)*
-
-## Docs
-
-- [ ] **Write the README.** "Getting Started", "Prerequisites" and "Usage" are
-      still literal `TODO` placeholders from the template it was started from.
-      Those markers are left in place deliberately — they are section stubs, and
-      removing them would leave a README that looks finished and is not.

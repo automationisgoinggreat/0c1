@@ -16,10 +16,13 @@ It has two goals:
 
 ## Images
 
-| Image | Path | What it is |
-| --- | --- | --- |
-| [nanobot](images/nanobot/) | `ghcr.io/automationisgoinggreat/nanobot` | the nanobot AI assistant, with Node.js, `gh` and `summarize` |
-| [wordpress](images/wordpress/) | `ghcr.io/automationisgoinggreat/wordpress` | PHP-FPM on Alpine to run WordPress, with `wp-cli` |
+| Image | Path | Built for | What it is |
+| --- | --- | --- | --- |
+| [nanobot](images/nanobot/) | `ghcr.io/automationisgoinggreat/nanobot` | amd64 | the nanobot AI assistant, with Node.js, `gh` and `summarize` |
+| [wordpress](images/wordpress/) | `ghcr.io/automationisgoinggreat/wordpress` | amd64, arm64 | PHP-FPM on Alpine to run WordPress, with `wp-cli` |
+
+Each image's own page says how to run it. An image exists at its path from this
+repo's first release on.
 
 ## Using an image
 
@@ -42,15 +45,20 @@ If that passes, use `$image@$digest`. If it fails, do not use the image.
 
 ## Working on an image
 
+You need Docker with buildx, `jq` and [mise](https://mise.jdx.dev), which
+installs Trivy, actionlint and bats at the pinned versions. `make lint` also
+needs `shellcheck`, a rehearsal `skopeo`, and the WordPress tests GNU
+`parallel`.
+
 ```sh
-mise trust && mise install     # Trivy, actionlint, bats
+mise trust && mise install               # once per checkout
 make build NAME=nanobot
 make test NAME=nanobot
-make scan NAME=nanobot
+mise exec -- make scan NAME=nanobot
 ```
 
-This needs Docker with buildx, `jq` and `mise`; a release also needs `skopeo`.
-`make` lists every target. [AGENTS.md](AGENTS.md) explains how a build runs,
+`mise exec --` puts the pinned tools on the `PATH`. Leave it out if your shell
+activates mise. `make` lists every target. [AGENTS.md](AGENTS.md) explains how a build runs,
 how to add an image, and how a change is handed back.
 
 ## License
