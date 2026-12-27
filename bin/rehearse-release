@@ -14,7 +14,7 @@ REGISTRY_IMAGE=registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729
 
 ARCHS=$(docker version --format '{{.Server.Arch}}')
 export ARCHS ARCH="$ARCHS"
-IMAGES=$(bin/1nf-changed-images "$1" HEAD)
+IMAGES=$(bin/changed-images "$1" HEAD)
 RELEASE=$(git rev-parse --short=7 HEAD)
 
 # -v on removal takes the image's anonymous volume along.

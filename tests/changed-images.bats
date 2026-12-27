@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  CHANGED="$BATS_TEST_DIRNAME/../bin/1nf-changed-images"
+  CHANGED="$BATS_TEST_DIRNAME/../bin/changed-images"
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid
   export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid

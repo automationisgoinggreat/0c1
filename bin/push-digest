@@ -2,7 +2,7 @@
 # Push the image that `make build` left in the local daemon, for one
 # architecture, by digest and without a tag. It is that very image, not a
 # second build, so what was tested is what is pushed. The digest is left in
-# .digests/<name>/<short commit>/<arch> for 1nf-push-tags.
+# .digests/<name>/<short commit>/<arch> for push-tags.
 set -euo pipefail
 
 if [ $# -ne 2 ] || [ -z "$2" ]; then
@@ -12,10 +12,10 @@ fi
 
 IMAGE_DIR="${1%/}"
 BIN=$(dirname "$0")
-REF=$("$BIN/1nf-image-ref" "$IMAGE_DIR")
+REF=$("$BIN/image-ref" "$IMAGE_DIR")
 NAME="${REF%%:*}"
 REPO="$2/$NAME"
-RELEASE=$("$BIN/1nf-release-id" "$IMAGE_DIR")
+RELEASE=$("$BIN/release-id" "$IMAGE_DIR")
 ARCH=$(docker image inspect --format '{{.Architecture}}' "$REF")
 
 # A registry on this machine speaks plain HTTP.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
-# What 1nf-push-tags refuses, before it talks to any registry.
+# What push-tags refuses, before it talks to any registry.
 
 setup() {
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid
   export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
-  PUSH_TAGS="$BATS_TEST_DIRNAME/../bin/1nf-push-tags"
+  PUSH_TAGS="$BATS_TEST_DIRNAME/../bin/push-tags"
 
   # A docker that records its arguments in place of the real one.
   mkdir "$BATS_TEST_TMPDIR/path" "$BATS_TEST_TMPDIR/repo"

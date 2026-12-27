@@ -10,7 +10,7 @@ fi
 
 IMAGE_DIR="${1%/}"
 CONFIG_FILE="$IMAGE_DIR/build-config.json"
-REF=$("$(dirname "$0")/1nf-image-ref" "$IMAGE_DIR")
+REF=$("$(dirname "$0")/image-ref" "$IMAGE_DIR")
 ARCH="${ARCH:-$(docker version --format '{{.Server.Arch}}')}"
 
 if ! jq -e --arg arch "$ARCH" '.architectures | index($arch) != null' "$CONFIG_FILE" >/dev/null; then

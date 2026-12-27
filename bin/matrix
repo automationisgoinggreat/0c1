@@ -10,12 +10,12 @@ if [ $# -ne 1 ]; then
 fi
 
 BIN=$(dirname "$0")
-CHANGED=$("$BIN/1nf-changed-images" "$1" HEAD)
+CHANGED=$("$BIN/changed-images" "$1" HEAD)
 IMAGES="[]"
 LEGS="[]"
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  "$BIN/1nf-image-ref" "images/$name" >/dev/null
+  "$BIN/image-ref" "images/$name" >/dev/null
   IMAGES=$(jq -c --arg name "$name" '. + [$name]' <<<"$IMAGES")
   LEGS=$(jq -c --arg name "$name" --slurpfile config "images/$name/build-config.json" \
     '. + [$config[0].architectures[] | {name: $name, arch: .}]' <<<"$LEGS")
