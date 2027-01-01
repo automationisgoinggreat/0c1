@@ -79,8 +79,9 @@ rehearse: ## Release the changed images to a throwaway local registry: BASE=<com
 
 # ------- The repo ------------------- #
 
-lint: shell-lint ## Lint the scripts, the workflows and the image folders: [NAME=<folder>]
+lint: shell-lint ## Lint the scripts, the workflows, the Tickets and the image folders: [NAME=<folder>]
 	actionlint
+	bin/check-tickets
 	@for dir in $(if $(NAME),$(IMAGE_DIR),$(wildcard images/*)); do \
 	  bin/image-ref "$$dir" || exit 1; \
 	done
