@@ -56,7 +56,7 @@ mise.toml                         pinned Trivy, actionlint and bats
 every push to `main`. Its steps call the make targets below, so what it does
 can be run locally.
 
-- `lint` checks the scripts, the workflows and the image folders.
+- `lint` checks the scripts, the workflows, the Tickets and the image folders.
 - `changes` lists the image folders that changed. When it cannot see the
   commit to compare with (a first push, a force-push), it lists every folder.
 - `build` builds, tests and scans each of them, once per declared
@@ -102,7 +102,7 @@ make build NAME=<name>            # build one image locally
 make test NAME=<name>             # its own tests; says so when it has none
 make scan NAME=<name>             # fails on a fixable CRITICAL or HIGH finding
 make rehearse BASE=<commit>       # release what changed since a commit, locally
-make lint                         # shellcheck, actionlint, every image folder
+make lint                         # shellcheck, actionlint, every image folder, the Tickets
 make changed BASE=<commit>        # the image folders changed since a commit
 make shell-preflight              # shfmt, shellcheck and the bats tests
 ```
@@ -248,10 +248,11 @@ from `main`.
 
 ### Issue tracker
 
-Plans and their Tickets live in `docs/plans/<slug>/` (spec + `issues/NN-*.md`);
-this repo has no Backlog yet. See `docs/agents/issue-tracker.md`.
+Tickets are in `docs/backlog/`, worked on with the `backlog` command. Plans
+are `docs/plans/<slug>/spec.md`. See `docs/agents/issue-tracker.md`. Our rules
+win over the tool's own guide (`backlog agent-instructions`). Above all, an
+agent stops at `in-review` and never sets `done`.
 
 ### Triage labels
 
-The five default roles, written as the ticket's `Status:` line. See
-`docs/agents/triage-labels.md`.
+See `docs/agents/triage-labels.md`.

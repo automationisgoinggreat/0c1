@@ -1,6 +1,6 @@
 # Plan: Helm charts beside the images
 
-Not attached to a Backlog item: this repo has no Backlog. Filed on
+Its Tickets are in `docs/backlog/`, under the milestone `helm-charts`. Filed on
 2026-12-27 as a possible extension. Nothing is built until there is a chart to
 publish.
 
